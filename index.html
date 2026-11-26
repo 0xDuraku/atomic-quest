@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Habit tracker bergaya RPG pixel art. Level up diri kamu 1% per hari.">
+<meta name="theme-color" content="#15122e">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>Atomic Quest</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;700&family=Silkscreen:wght@400;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&display=swap">
+</head>
+<body>
+<main class="login" id="login" hidden>
+  <div class="frame">
+    <div class="scene"><canvas id="loginWorld" role="img" aria-label="Karakter pixel art di perkemahan"></canvas></div>
+    <div class="body">
+      <h1>Atomic Quest</h1>
+      <p>Level up diri kamu 1% per hari. Habit tracker bergaya RPG: quest harian, monster kebiasaan buruk, trofi, dan review mingguan.</p>
+      <p class="warn" id="inApp" hidden>Browser di dalam aplikasi (Instagram, TikTok, dan sejenisnya) sering diblokir Google. Buka halaman ini di Chrome atau Safari.</p>
+      <button type="button" class="btn gold" id="googleBtn">Masuk dengan Google</button>
+      <p class="warn" id="loginMsg" role="alert" hidden></p>
+      <p class="legal">Gratis. Dengan masuk, kamu setuju dengan <a href="/privacy.html">kebijakan privasi</a>.<br>Terinspirasi dari buku Atomic Habits karya James Clear. Tidak berafiliasi dengan penulis atau penerbitnya.</p>
+    </div>
+  </div>
+</main>
+<div class="app" id="game" hidden>
+  <section class="stage" aria-label="Karakter kamu">
+    <div class="frame">
+      <div class="scene" id="scene">
+        <canvas id="world" role="img" aria-label="Pemandangan pixel art dengan karakter kamu"></canvas>
+        <span class="tag" id="placeTag"></span><span class="tag" id="foeTag" hidden></span>
+      </div>
+      <div class="hud" id="hud"></div>
+    </div>
+  </section>
+  <div class="right">
+    <nav id="nav" aria-label="Menu"></nav>
+    <main id="view" class="view"></main>
+  </div>
+</div>
+<div id="timerBox"></div>
+<div id="modalBox"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
