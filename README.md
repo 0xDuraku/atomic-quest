@@ -1,74 +1,88 @@
 # Atomic Quest
 
-Habit tracker bergaya RPG pixel art. Progres 1% per hari jadi grinding buat "main character" kamu.
-Terinspirasi dari buku *Atomic Habits* karya James Clear. Proyek ini tidak berafiliasi dengan penulis atau penerbitnya.
+A pixel art RPG habit tracker. Getting 1% better every day becomes grinding levels for your own main character.
+Inspired by the book *Atomic Habits* by James Clear. This project is not affiliated with the author or publisher.
 
-![Tampilan game](docs/screenshot.png)
+**Live:** https://atomic-quest.vercel.app
 
-## Fitur
+![Game screenshot](docs/screenshot.png)
 
-| Konsep | Di game |
+## Features
+
+| Concept | In the game |
 |---|---|
-| Habit Scorecard (+ − =) | **+** jadi Quest, **−** jadi Monster, **=** dicatat |
-| Identitas | Setiap kebiasaan baik yang selesai = 1 suara identitas |
-| 4 hukum dan kebalikannya | "Equipment" di tiap quest dan monster |
-| Aturan 2 menit | Versi mini quest dan timer |
-| Perbaikan 1% | Kurva compounding (model skor untuk motivasi) |
-| Review berkala | Review mingguan dan habit tracker 12 minggu |
+| Habit Scorecard (+ − =) | **+** becomes a Quest, **−** becomes a Monster, **=** is just recorded |
+| Identity | Every completed good habit is one vote for your identity |
+| The 4 laws and their inversions | "Equipment" on every quest and monster |
+| Two-minute rule | A mini version of each quest, with a timer |
+| 1% improvement | A compounding curve (a motivational scoring model) |
+| Regular reflection | Weekly review and a 12-week habit tracker |
 
-Ada juga level, perlengkapan karakter, trofi, toko hadiah, suara chiptune, login Google, dan sinkron antar perangkat.
+Also: levels, character gear, trophies, a reward shop, Google sign-in, sync across devices,
+an **English / Indonesian** interface and classic 8-bit sound effects.
 
-## Teknologi
+## Tech
 
-Vanilla JavaScript + Canvas (semua pixel art digambar lewat kode), Vite, Supabase (Auth + Postgres + RLS), Vercel.
+Vanilla JavaScript + Canvas, Vite, Supabase (Auth + Postgres + RLS), Vercel.
+All pixel art is drawn in code and all sounds are synthesized with the Web Audio API, so there are no image or audio assets in the game.
 
-## Arsitektur
+## Architecture
 
-- `src/art.js` sprite dan dunia pixel art
-- `src/game.js` logika game dan tampilan
-- `src/sync.js` sinkron offline-friendly: log digabung per catatan, profil memakai versi terbaru
-- `src/store.js` akses tabel `saves`
-- `supabase/migrations/` skema dan Row Level Security
+| Path | Role |
+|---|---|
+| `src/art.js` | Sprites and the pixel art world |
+| `src/audio.js` | 8-bit sound effects |
+| `src/game.js` | Game rules and screens |
+| `src/i18n.js`, `src/lang/` | Translations and language preference |
+| `src/sync.js` | Offline-friendly sync: logs merge per entry, the profile takes the newest version |
+| `src/store.js` | Access to the `saves` table |
+| `supabase/migrations/` | Schema and Row Level Security |
 
-Tiap user cuma bisa membaca dan mengubah barisnya sendiri, ditegakkan di database lewat RLS.
-Kunci yang dipakai di browser adalah *publishable key*, yang memang aman untuk publik.
-Jangan pernah memasukkan secret atau `service_role` key ke repo atau env `VITE_*`.
+Every user can only read and change their own rows, enforced in the database by RLS.
+The browser uses the *publishable key*, which is safe to be public.
+Never commit a secret or `service_role` key, and never put one in a `VITE_*` variable.
 
-`delete_my_account()` sengaja `security definer` supaya user bisa menghapus akunnya sendiri.
-Fungsi itu hanya menghapus baris milik pemanggil. Security Advisor Supabase akan menandainya sebagai peringatan.
+`delete_my_account()` is deliberately `security definer` so users can delete their own account.
+It only removes the caller's rows. The Supabase Security Advisor reports it as a warning.
 
-## Jalankan lokal
+## Run locally
 
 ```bash
 npm install
-cp .env.example .env.local   # isi URL dan publishable key
+cp .env.example .env.local   # fill in the URL and publishable key
 npm run dev
 ```
 
-Tambahkan `http://localhost:5173` di Supabase: Authentication > URL Configuration > Redirect URLs.
+Add `http://localhost:5173` in Supabase under Authentication > URL Configuration > Redirect URLs.
 
-## Tes
+## Tests
 
 ```bash
-npm test          # logika sinkron
-npm run test:db   # RLS, butuh server Postgres lokal kosong
+npm test          # sync logic, translations, sound definitions
+npm run test:db   # RLS, needs an empty local Postgres server
 ```
 
 ## Deploy
 
-1. **Supabase**: buat project, jalankan file di `supabase/migrations/` lewat SQL Editor.
-2. **Vercel**: import repo ini, lalu isi env `VITE_SUPABASE_URL` dan `VITE_SUPABASE_PUBLISHABLE_KEY`.
-3. **Google Cloud Console** (Google Auth Platform): buat OAuth client tipe *Web application*.
-   - Authorized JavaScript origins: domain Vercel kamu
+1. **Supabase**: create a project and run the files in `supabase/migrations/` in the SQL Editor.
+2. **Vercel**: import this repository and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`
+   (or edit `.env.production`).
+3. **Google Cloud Console** (Google Auth Platform): create an OAuth client of type *Web application*.
+   - Authorized JavaScript origins: your Vercel domain
    - Authorized redirect URIs: `https://<ref>.supabase.co/auth/v1/callback`
-   - Audience: *External*, lalu *Publish app* supaya bukan cuma test user yang bisa login
-4. **Supabase** > Authentication > Sign In / Providers > Google: tempel Client ID dan Client Secret.
-5. **Supabase** > Authentication > URL Configuration: Site URL dan Redirect URL = domain Vercel.
-6. Isi email kontak di `public/privacy.html`.
+   - Audience: *External*, then *Publish app* so that more than test users can sign in
+4. **Supabase** > Authentication > Sign In / Providers > Google: paste the Client ID and Client Secret.
+5. **Supabase** > Authentication > URL Configuration: set Site URL and Redirect URL to the Vercel domain.
+6. Add a contact email to `public/privacy.html`.
 
-## Batasan
+## Add a language
 
-- XP dihitung di browser, jadi belum cocok untuk leaderboard kompetitif.
-- Kalau profil yang sama diubah di dua perangkat saat offline, kolom profil memakai versi terbaru (daftar kebiasaan tetap digabung).
-- Paket gratis Vercel (Hobby) hanya untuk pemakaian non-komersial. Pindah paket sebelum memonetisasi.
-- Project Supabase gratis dijeda setelah sekitar seminggu tanpa aktivitas.
+Copy `src/lang/en.js`, translate the values, and register it in `DICTS` and `LANGS` in `src/i18n.js`.
+Then add its button in `index.html` and its text in `public/privacy.html`.
+
+## Limitations
+
+- XP is calculated in the browser, so it is not suited for a competitive leaderboard.
+- If the same profile is edited on two offline devices, profile fields take the newest version (habit lists are combined).
+- The free Vercel plan (Hobby) is for non-commercial use only. Upgrade before monetizing.
+- Free Supabase projects are paused after about a week without activity.

@@ -7,7 +7,7 @@ const normalize = (raw) => ({
   core: Object.assign(blank(Date.now()), raw.core),
   months: Object.fromEntries(Object.entries(raw.months || {}).map(([m, v]) => [m, { u: v.u || 0, days: v.days || {}, t: v.t || {} }])),
 });
-function server() {
+function fakeServer() {
   const rows = new Map();
   return {
     rows, offline: false,
@@ -38,89 +38,89 @@ function device(store, born, state) {
 const done = { s: 'full', xp: 10 };
 const created = { core: blank(100, { u: 200, onboarded: true, name: 'A', habits: [{ id: 'h1' }] }), months: {} };
 
-test('perangkat baru mengambil save dari server', async () => {
-  const sv = server();
-  const hp = device(sv, 100, structuredClone(created));
-  await hp.sync.pull(); await hp.sync.flush();
+test('a new device downloads the save from the server', async () => {
+  const sv = fakeServer();
+  const phone = device(sv, 100, structuredClone(created));
+  await phone.sync.pull(); await phone.sync.flush();
   const laptop = device(sv, 999);
   await laptop.sync.pull(); await laptop.sync.flush();
   assert.equal(laptop.S.core.name, 'A');
   assert.equal(sv.rows.get('core').born, 100);
-  hp.sync.stop(); laptop.sync.stop();
+  phone.sync.stop(); laptop.sync.stop();
 });
 
-test('centang dari dua perangkat digabung, bukan saling timpa', async () => {
-  const sv = server();
-  const hp = device(sv, 100, structuredClone(created));
+test('check-ins from two devices are merged, not overwritten', async () => {
+  const sv = fakeServer();
+  const phone = device(sv, 100, structuredClone(created));
   const laptop = device(sv, 100, structuredClone(created));
-  await hp.sync.pull(); await laptop.sync.pull();
-  hp.log('2026-11-26', 'h1', done, 300); await hp.sync.flush();
+  await phone.sync.pull(); await laptop.sync.pull();
+  phone.log('2026-11-26', 'h1', done, 300); await phone.sync.flush();
   laptop.log('2026-11-26', 'h2', done, 400); await laptop.sync.flush();
   assert.deepEqual(Object.keys(sv.rows.get('log-2026-11').days['2026-11-26']).sort(), ['h1', 'h2']);
-  hp.sync.stop(); laptop.sync.stop();
+  phone.sync.stop(); laptop.sync.stop();
 });
 
-test('batal centang tidak hidup lagi dari perangkat lain', async () => {
-  const sv = server();
-  const hp = device(sv, 100, structuredClone(created));
+test('an undone check-in is not revived by another device', async () => {
+  const sv = fakeServer();
+  const phone = device(sv, 100, structuredClone(created));
   const laptop = device(sv, 100, structuredClone(created));
-  await hp.sync.pull();
-  hp.log('2026-11-26', 'h1', done, 300); await hp.sync.flush();
+  await phone.sync.pull();
+  phone.log('2026-11-26', 'h1', done, 300); await phone.sync.flush();
   await laptop.sync.pull();
-  hp.log('2026-11-26', 'h1', null, 500); await hp.sync.flush();
+  phone.log('2026-11-26', 'h1', null, 500); await phone.sync.flush();
   await laptop.sync.pull(); await laptop.sync.flush();
   assert.equal(sv.rows.get('log-2026-11').days['2026-11-26'], undefined);
   assert.equal(laptop.S.months['2026-11'].days['2026-11-26'], undefined);
-  hp.sync.stop(); laptop.sync.stop();
+  phone.sync.stop(); laptop.sync.stop();
 });
 
-test('perubahan saat offline terkirim setelah online', async () => {
-  const sv = server();
-  const hp = device(sv, 100, structuredClone(created));
-  await hp.sync.pull(); await hp.sync.flush();
+test('offline changes are uploaded once back online', async () => {
+  const sv = fakeServer();
+  const phone = device(sv, 100, structuredClone(created));
+  await phone.sync.pull(); await phone.sync.flush();
   sv.offline = true;
-  hp.log('2026-11-26', 'h1', done, 300); await hp.sync.flush();
-  assert.equal(hp.sync.status, 'error');
-  assert.ok(hp.sync.pending());
-  sv.offline = false; await hp.sync.flush();
+  phone.log('2026-11-26', 'h1', done, 300); await phone.sync.flush();
+  assert.equal(phone.sync.status, 'error');
+  assert.ok(phone.sync.pending());
+  sv.offline = false; await phone.sync.flush();
   assert.ok(sv.rows.get('log-2026-11').days['2026-11-26'].h1);
-  assert.equal(hp.sync.pending(), false);
-  hp.sync.stop();
+  assert.equal(phone.sync.pending(), false);
+  phone.sync.stop();
 });
 
-test('gagal memuat tidak pernah menimpa server', async () => {
-  const sv = server();
+test('a failed load never overwrites the server', async () => {
+  const sv = fakeServer();
   sv.rows.set('core', created.core);
   sv.offline = true;
-  const baru = device(sv, 999);
-  await baru.sync.pull(); await baru.sync.flush();
+  const fresh = device(sv, 999);
+  await fresh.sync.pull(); await fresh.sync.flush();
   assert.equal(sv.rows.get('core').name, 'A');
-  baru.sync.stop();
+  fresh.sync.stop();
 });
 
-test('hapus semua data menyebar ke perangkat lain', async () => {
-  const sv = server();
-  const hp = device(sv, 100, structuredClone(created));
+test('erasing all data propagates to other devices', async () => {
+  const sv = fakeServer();
+  const phone = device(sv, 100, structuredClone(created));
   const laptop = device(sv, 100, structuredClone(created));
-  await hp.sync.pull();
-  hp.log('2026-11-26', 'h1', done, 300); await hp.sync.flush();
+  await phone.sync.pull();
+  phone.log('2026-11-26', 'h1', done, 300); await phone.sync.flush();
   await laptop.sync.pull();
-  hp.S = { core: blank(5000, { u: 5000, resetAt: 5000 }), months: {} };
-  hp.sync.mark('core'); hp.sync.mark('log-2026-11'); await hp.sync.flush();
+  phone.S = { core: blank(5000, { u: 5000, resetAt: 5000 }), months: {} };
+  phone.sync.mark('core'); phone.sync.mark('log-2026-11'); await phone.sync.flush();
   await laptop.sync.pull(); await laptop.sync.flush();
   assert.equal(laptop.S.core.onboarded, false);
   assert.deepEqual(laptop.S.months, {});
   assert.equal(sv.rows.has('log-2026-11'), false);
-  hp.sync.stop(); laptop.sync.stop();
+  phone.sync.stop(); laptop.sync.stop();
 });
 
-test('kebiasaan baru dari dua perangkat sama-sama tersimpan', () => {
+test('new habits from two devices are both kept', () => {
   const a = blank(100, { u: 10, onboarded: true, habits: [{ id: 'h1' }, { id: 'a' }] });
   const b = blank(100, { u: 20, onboarded: true, habits: [{ id: 'h1' }, { id: 'b' }] });
   assert.deepEqual(mergeCore(a, b).core.habits.map((h) => h.id).sort(), ['a', 'b', 'h1']);
 });
 
-test('save lama tanpa cap waktu per catatan tetap tergabung', () => {
+test('old saves without per-entry timestamps still merge', () => {
   const old = { u: 10, days: { '2026-11-01': { h1: done } } };
   const neu = { u: 20, days: { '2026-11-02': { h1: done } }, t: { '2026-11-02/h1': 20 } };
   assert.equal(Object.keys(mergeMonth(old, neu).days).length, 2);

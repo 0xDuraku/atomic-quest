@@ -2,7 +2,7 @@
   "name": "atomic-quest",
   "version": "1.0.0",
   "private": true,
-  "description": "Habit tracker bergaya RPG pixel art: level up diri kamu 1% per hari",
+  "description": "A pixel art RPG habit tracker: level yourself up 1% a day",
   "type": "module",
   "scripts": {
     "dev": "vite",

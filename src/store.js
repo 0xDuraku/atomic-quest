@@ -1,4 +1,4 @@
-/** Akses tabel `saves` di Supabase. RLS di server memastikan tiap user cuma bisa menyentuh barisnya sendiri. */
+/** Access to the `saves` table in Supabase. Row Level Security on the server limits every user to their own rows. */
 export function supabaseStore(supabase, userId) {
   const table = () => supabase.from('saves');
   const unwrap = ({ data, error }) => {

@@ -1,4 +1,4 @@
--- Tiruan minimal skema auth Supabase, HANYA untuk tes di Postgres lokal
+-- Minimal stand-in for the Supabase auth schema, ONLY for tests on a local Postgres
 create role anon nologin;
 create role authenticated nologin;
 create role service_role nologin bypassrls;
