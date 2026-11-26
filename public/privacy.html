@@ -1,12 +1,37 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kebijakan Privasi - Atomic Quest</title>
-<style>body{margin:0 auto;max-width:640px;padding:32px 18px;background:#15122e;color:#f4f1ff;font:16px/1.65 system-ui,sans-serif}a{color:#6fcbff}h1,h2{line-height:1.25}</style>
+<title>Privacy Policy - Atomic Quest</title>
+<style>body{margin:0 auto;max-width:640px;padding:32px 18px;background:#15122e;color:#f4f1ff;font:16px/1.65 system-ui,sans-serif}a{color:#6fcbff}h1,h2{line-height:1.25}
+.langs{display:flex;gap:6px;justify-content:flex-end}.langs button{font:700 13px system-ui,sans-serif;background:#2f2a5e;color:#f4f1ff;border:0;padding:6px 12px;cursor:pointer}.langs button[aria-pressed="true"]{background:#ffc94d;color:#2c1d00}[hidden]{display:none}</style>
 </head>
 <body>
+<div class="langs"><button type="button" data-lang="en" aria-pressed="true">EN</button><button type="button" data-lang="id" aria-pressed="false">ID</button></div>
+
+<article lang="en">
+<h1>Atomic Quest Privacy Policy</h1>
+<p>Effective 26 November 2026. Atomic Quest is a free project with no ads.</p>
+<h2>What is stored</h2>
+<ul>
+<li>From your Google account at sign-in: email address, name and profile picture.</li>
+<li>What you type in yourself: hero name, identity, contract, habit list (including bad habits), daily log, rewards and reviews.</li>
+<li>A copy of your data in your browser, so the app keeps working when the connection drops.</li>
+<li>Your language choice, kept in your browser.</li>
+</ul>
+<h2>Why</h2>
+<p>Only to run the app and sync your progress between devices. The maintainer also looks at summary numbers, such as the count of active users. Data is not sold and not used for advertising.</p>
+<h2>Who can see it</h2>
+<p>Other users cannot see your data. The maintainer has technical access to the database, so do not write secrets or sensitive information that you do not want anyone to see. Data is stored with Supabase, the app is hosted on Vercel, and fonts are loaded from Google Fonts.</p>
+<h2>Your rights</h2>
+<p>You can download your data (Hero &gt; Back up data), edit it, or delete your account with all of its data (Hero &gt; Delete account).</p>
+<h2>Contact</h2>
+<p>Questions or data requests: <b>The maintainer will add a contact email soon.</b></p>
+<p><a href="/">Back to the app</a></p>
+</article>
+
+<article lang="id" hidden>
 <h1>Kebijakan Privasi Atomic Quest</h1>
 <p>Berlaku sejak 26 November 2026. Atomic Quest adalah proyek gratis tanpa iklan.</p>
 <h2>Data yang disimpan</h2>
@@ -14,6 +39,7 @@
 <li>Dari akun Google saat login: alamat email, nama, dan foto profil.</li>
 <li>Yang kamu isi sendiri: nama hero, identitas, kontrak, daftar kebiasaan (termasuk kebiasaan buruk), catatan harian, hadiah, dan review.</li>
 <li>Salinan data di browser kamu supaya aplikasi tetap bisa dipakai saat koneksi putus.</li>
+<li>Pilihan bahasa kamu, disimpan di browser.</li>
 </ul>
 <h2>Untuk apa</h2>
 <p>Hanya untuk menjalankan aplikasi dan menyinkronkan progres antar perangkat. Pengelola juga melihat angka ringkasan, seperti jumlah pengguna aktif. Data tidak dijual dan tidak dipakai untuk iklan.</p>
@@ -24,5 +50,28 @@
 <h2>Kontak</h2>
 <p>Pertanyaan atau permintaan soal data: <b>Email kontak segera ditambahkan oleh pengelola.</b></p>
 <p><a href="/">Kembali ke aplikasi</a></p>
+</article>
+
+<script>
+(function () {
+  var STORE = 'atomic-quest-lang';
+  function show(lang) {
+    document.querySelectorAll('article').forEach(function (a) { a.hidden = a.lang !== lang; });
+    document.querySelectorAll('[data-lang]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === lang)); });
+    document.documentElement.lang = lang;
+    document.title = lang === 'id' ? 'Kebijakan Privasi - Atomic Quest' : 'Privacy Policy - Atomic Quest';
+  }
+  var saved;
+  try { saved = localStorage.getItem(STORE); } catch (e) {}
+  var preferred = (navigator.languages || []).some(function (c) { return /^(id|in)\b/i.test(c); });
+  show(saved === 'en' || saved === 'id' ? saved : preferred ? 'id' : 'en');
+  document.querySelectorAll('[data-lang]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      try { localStorage.setItem(STORE, b.dataset.lang); } catch (e) {}
+      show(b.dataset.lang);
+    });
+  });
+})();
+</script>
 </body>
 </html>

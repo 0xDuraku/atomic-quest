@@ -1,14 +1,14 @@
 /**
- * Sinkron save antara perangkat dan server.
- * Dokumen: "core" (profil, kebiasaan, hadiah, review) dan "log-YYYY-MM" (catatan harian).
- * - Log digabung per catatan (tanggal + kebiasaan): yang paling baru menang,
- *   jadi centang dari HP dan laptop nggak saling menimpa.
- * - Core: versi paling baru menang, tapi daftar kebiasaan dan trofi digabung.
- * - Sebelum menulis, versi server dibaca dan digabung dulu.
+ * Keeps the save in sync between devices and the server.
+ * Documents: "core" (profile, habits, rewards, reviews) and "log-YYYY-MM" (daily entries).
+ * - Logs are merged per entry (date + habit) and the newest one wins,
+ *   so check-ins from a phone and a laptop do not overwrite each other.
+ * - Core: the newest version wins, but habits and trophies are combined.
+ * - Before writing, the server version is read and merged first.
  */
 
 const copy = (x) => JSON.parse(JSON.stringify(x));
-const sama = (a, b) => stable(a) === stable(b);
+const same = (a, b) => stable(a) === stable(b);
 function stable(v) {
   if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']';
   if (v && typeof v === 'object') {
@@ -41,7 +41,7 @@ export function mergeMonth(a, b) {
   return out;
 }
 
-/** Mengembalikan { core, replaced }. replaced = save lama diganti save lain (reset / pulihkan backup). */
+/** Returns { core, replaced }. `replaced` means another save took over (full reset or restored backup). */
 export function mergeCore(local, remote) {
   if (local.born !== remote.born) {
     const lr = local.resetAt || 0, rr = remote.resetAt || 0;
@@ -61,7 +61,7 @@ export function createSync({ store, getState, normalize, onChange, onStatus, del
   let ready = false, stopped = false, timer = null, chain = Promise.resolve(), wait = retryMs;
 
   const api = {
-    status: 'memuat',
+    status: 'loading',
     pending: () => dirty.size > 0,
     mark(id) {
       if (stopped) return;
@@ -73,7 +73,7 @@ export function createSync({ store, getState, normalize, onChange, onStatus, del
     stop() { stopped = true; clearTimeout(timer); },
   };
 
-  /* satu operasi jaringan dalam satu waktu */
+  /* one network operation at a time */
   function queue(fn) {
     chain = chain.then(() => (stopped ? null : fn())).catch(fail);
     return chain;
@@ -99,7 +99,7 @@ export function createSync({ store, getState, normalize, onChange, onStatus, del
     ? normalize({ core: data }).core
     : normalize({ months: { [id.slice(4)]: data } }).months[id.slice(4)]);
 
-  /* gabungkan satu dokumen server ke state lokal; kembalikan true kalau state lokal berubah */
+  /* merge one server document into local state; returns true if local state changed */
   function absorb(id, data) {
     const S = getState();
     const remote = data && clean(id, copy(data));
@@ -107,17 +107,17 @@ export function createSync({ store, getState, normalize, onChange, onStatus, del
     if (id === 'core') {
       const { core, replaced } = mergeCore(S.core, remote);
       if (replaced) { S.months = {}; dirty.clear(); }
-      const changed = replaced || !sama(core, S.core);
+      const changed = replaced || !same(core, S.core);
       S.core = core;
-      if (!sama(core, remote)) dirty.add('core');
+      if (!same(core, remote)) dirty.add('core');
       return changed;
     }
     if ((remote.u || 0) < (S.core.resetAt || 0)) return false;
     const m = id.slice(4);
     const merged = mergeMonth(S.months[m], remote);
-    const changed = !sama(merged, S.months[m]);
+    const changed = !same(merged, S.months[m]);
     S.months[m] = merged;
-    if (!sama(merged.days, remote.days)) dirty.add(id);
+    if (!same(merged.days, remote.days)) dirty.add(id);
     return changed;
   }
 
@@ -125,7 +125,7 @@ export function createSync({ store, getState, normalize, onChange, onStatus, del
     const rows = await store.fetchAll();
     if (stopped) return;
     const S = getState();
-    /* core duluan supaya reset diketahui sebelum log digabung */
+    /* core goes first so a reset is known before any log is merged */
     rows.sort((a, b) => (a.id === 'core' ? -1 : b.id === 'core' ? 1 : 0));
     let changed = false;
     for (const row of rows) changed = absorb(row.id, row.data) || changed;

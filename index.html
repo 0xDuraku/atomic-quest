@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Habit tracker bergaya RPG pixel art. Level up diri kamu 1% per hari.">
+<meta name="description" content="A pixel art RPG habit tracker. Level yourself up 1% a day.">
 <meta name="theme-color" content="#15122e">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <title>Atomic Quest</title>
@@ -12,29 +12,34 @@
 <body>
 <main class="login" id="login" hidden>
   <div class="frame">
-    <div class="scene"><canvas id="loginWorld" role="img" aria-label="Karakter pixel art di perkemahan"></canvas></div>
+    <div class="scene"><canvas id="loginWorld" role="img" data-i18n-label="aria.camp" aria-label="Pixel art character at a campsite"></canvas></div>
     <div class="body">
+      <div class="seg lang" role="group" aria-label="Language" data-i18n-label="lang.label">
+        <button type="button" class="btn sm" lang="en" data-lang="en">EN</button>
+        <button type="button" class="btn sm" lang="id" data-lang="id">ID</button>
+      </div>
       <h1>Atomic Quest</h1>
-      <p>Level up diri kamu 1% per hari. Habit tracker bergaya RPG: quest harian, monster kebiasaan buruk, trofi, dan review mingguan.</p>
-      <p class="warn" id="inApp" hidden>Browser di dalam aplikasi (Instagram, TikTok, dan sejenisnya) sering diblokir Google. Buka halaman ini di Chrome atau Safari.</p>
-      <button type="button" class="btn gold" id="googleBtn">Masuk dengan Google</button>
+      <p data-i18n="login.intro">Level yourself up 1% a day. An RPG-style habit tracker with daily quests, bad-habit monsters, trophies and a weekly review.</p>
+      <p class="warn" id="inApp" data-i18n="login.inApp" hidden>Google often blocks sign-in inside in-app browsers (Instagram, TikTok and the like). Open this page in Chrome or Safari.</p>
+      <button type="button" class="btn gold" id="googleBtn" data-i18n="login.google">Sign in with Google</button>
       <p class="warn" id="loginMsg" role="alert" hidden></p>
-      <p class="legal">Gratis. Dengan masuk, kamu setuju dengan <a href="/privacy.html">kebijakan privasi</a>.<br>Terinspirasi dari buku Atomic Habits karya James Clear. Tidak berafiliasi dengan penulis atau penerbitnya.</p>
+      <p class="legal"><span data-i18n="login.agree">Free. By signing in you accept the</span> <a href="/privacy.html" data-i18n="login.privacy">privacy policy</a>.<br><span data-i18n="login.credit">Inspired by the book Atomic Habits by James Clear. Not affiliated with the author or publisher.</span></p>
     </div>
   </div>
 </main>
 <div class="app" id="game" hidden>
-  <section class="stage" aria-label="Karakter kamu">
+  <section class="stage" data-i18n-label="aria.hero" aria-label="Your character">
     <div class="frame">
       <div class="scene" id="scene">
-        <canvas id="world" role="img" aria-label="Pemandangan pixel art dengan karakter kamu"></canvas>
+        <canvas id="world" role="img" data-i18n-label="aria.scene" aria-label="Pixel art scenery with your character"></canvas>
         <span class="tag" id="placeTag"></span><span class="tag" id="foeTag" hidden></span>
+        <div class="tools" id="tools"></div>
       </div>
       <div class="hud" id="hud"></div>
     </div>
   </section>
   <div class="right">
-    <nav id="nav" aria-label="Menu"></nav>
+    <nav id="nav" data-i18n-label="aria.menu" aria-label="Menu"></nav>
     <main id="view" class="view"></main>
   </div>
 </div>

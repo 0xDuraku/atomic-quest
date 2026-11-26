@@ -1,4 +1,4 @@
-/* ===== PIXEL ART ===== */
+/* ===== PIXEL ART ===== every sprite is defined and drawn in code, no image files */
 const HERO_MAP=[
 ".....HHHHHH.....",
 "...HHHHHHHHHH...",
@@ -71,6 +71,8 @@ const ICONS={
  crown:["..........","Y...YY...Y","YY..YY..YY","YYY.YY.YYY","YYYYYYYYYY","YRYYUUYYRY","YYYYYYYYYY","YYYYYYYYYY","BBBBBBBBBB",".........."],
  bolt:[".....YYY..","....YYY...","...YYY....","..YYYY....",".YYYYYYY..","....YYY...","...YYY....","..YY......",".YY.......",".Y........"],
  leaf:[".......GGG","....GGGGGG","..GGGGGWGG",".GGGGGWGGG",".GGGGWGGG.","GGGGWGGGG.","GGGWGGGG..",".GWGGGG...",".WGGG.....","W........."],
+ sound:["....W.....","...WW...Y.","..WWW.Y..Y","WWWWW..Y.Y","WWWWW..Y.Y","WWWWW..Y.Y","WWWWW..Y.Y","..WWW.Y..Y","...WW...Y.","....W....."],
+ mute:["....W.....","...WW.....","..WWW.....","WWWWWR...R","WWWWW.R.R.","WWWWW..R..","WWWWW.R.R.","..WWWR...R","...WW.....","....W....."],
  clock:["...WWWW...",".WWUUUUWW.",".WUUBUUUW.","WUUUBUUUUW","WUUUBUUUUW","WUUUBBBUUW","WUUUUUUUUW",".WUUUUUUW.",".WWUUUUWW.","...WWWW..."]};
 const ICON_PAL={W:'#fff7e0',Y:'#ffc94d',B:'#7a4a2e',R:'#ff5d6c',U:'#4f8ff7',G:'#62e28f',S:'#f2bd94',E:'#1b1530'};
 const SKINS=['#ffd9b3','#f2bd94','#d1946a','#9c6444'];
@@ -107,7 +109,7 @@ function foeSprite(type,color){
   const map=[SLIME,GHOST,BAT][type%3];
   return sprite(map,{A:color,L:shade(color,.45),D:shade(color,-.4),W:'#fff',E:'#1b1530',M:'#3a0d22'},'f'+type+color);
 }
-/* karakter lengkap dengan perlengkapan sesuai level */
+/* the full character, including the gear unlocked by level */
 function drawHero(g,x,y,look,level,t,blink,swing){
   x=Math.round(x);y=Math.round(y);
   if(level>=5){
@@ -134,8 +136,8 @@ function drawHero(g,x,y,look,level,t,blink,swing){
   }
 }
 
-/* ===== DUNIA ===== */
-const PLACES=[{min:1,name:'Kemah Pemula'},{min:5,name:'Desa Konsisten'},{min:10,name:'Hutan Kristal'},{min:20,name:'Benteng Langit'}];
+/* ===== WORLD ===== */
+const PLACES=[{min:1,id:'camp'},{min:5,id:'village'},{min:10,id:'forest'},{min:20,id:'fortress'}];
 const World={
   fx:[],act:null,actStart:0,training:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
   init(cv){this.cv=cv;this.g=cv.getContext('2d');this.resize();new ResizeObserver(()=>this.resize()).observe(cv.parentElement);

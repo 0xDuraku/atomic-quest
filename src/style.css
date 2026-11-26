@@ -1,4 +1,4 @@
-/* Layout: panggung pixel (karakter) selalu kelihatan, menu RPG di sebelah/bawahnya */
+/* Layout: the pixel stage (your character) stays visible, the RPG menu sits beside or below it */
 :root{
   color-scheme:dark;
   --bg:#15122e; --panel:#242049; --panel2:#2f2a5e; --line:#5d55a6; --ink:#f4f1ff; --mute:#b3acdb;
@@ -35,6 +35,14 @@ p{margin:0}
 .barrow span:last-child{font-variant-numeric:tabular-nums}
 .chips{display:flex;gap:12px;font:12px var(--fl);flex-wrap:wrap}
 .chips span{display:flex;gap:5px;align-items:center}
+.tools{position:absolute;right:6px;bottom:6px;display:flex;gap:6px;align-items:center}
+.tool{width:30px;height:28px;display:grid;place-items:center;background:rgba(12,10,29,.82);border:0;padding:0;cursor:pointer}
+.tool canvas{width:18px;height:18px;image-rendering:pixelated}
+.lang{flex-wrap:nowrap;gap:4px}
+.lang .btn{font:700 11px var(--fl);min-height:28px;padding:2px 8px}
+.setting{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font:700 14px var(--fd)}
+.modal>.lang,.login .lang{justify-self:end}
+.login .lang .btn{min-height:30px;font-size:11px}
 main{padding:8px 4px 0;min-width:0}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:25;display:grid;grid-template-columns:repeat(6,1fr);background:var(--dark);border-top:4px solid var(--line);
   padding:4px max(4px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px))}

@@ -1,27 +1,33 @@
+/** Entry point: sign-in screen, session handling and wiring the game to Supabase. */
 import { createClient } from '@supabase/supabase-js';
 import './style.css';
 import { World } from './art.js';
 import { startGame } from './game.js';
 import { createSync } from './sync.js';
 import { supabaseStore } from './store.js';
+import { applyStatic, setLang } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
-function showLogin(message) {
+/* the message keeps its dictionary key so it follows the language switch */
+function showMessage(messageKey) {
+  $('loginMsg').dataset.i18n = messageKey;
+  $('loginMsg').hidden = false;
+  applyStatic();
+}
+
+function showLogin(messageKey) {
   $('login').hidden = false;
   World.init($('loginWorld'));
   if (/Instagram|FBAN|FBAV|Line\/|TikTok|musical_ly|; wv\)/i.test(navigator.userAgent)) $('inApp').hidden = false;
-  if (message) {
-    $('loginMsg').textContent = message;
-    $('loginMsg').hidden = false;
-  }
+  if (messageKey) showMessage(messageKey);
 }
 
 async function boot() {
   if (!url || !key) {
-    showLogin('Server belum disetel. Isi VITE_SUPABASE_URL dan VITE_SUPABASE_PUBLISHABLE_KEY, lalu deploy ulang.');
+    showLogin('login.noServer');
     $('googleBtn').disabled = true;
     return;
   }
@@ -31,14 +37,14 @@ async function boot() {
   const { data, error } = await supabase.auth.getSession();
   const user = data?.session?.user;
 
-  /* pindah akun atau keluar (termasuk dari tab lain): muat ulang biar state bersih */
+  /* account switch or sign-out (also from another tab): reload so no state leaks across users */
   supabase.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT' && user) location.reload();
     if (event === 'SIGNED_IN' && user && session?.user.id !== user.id) location.reload();
   });
 
   if (!user) {
-    showLogin(oauthFailed || error ? 'Login belum berhasil. Coba sekali lagi.' : '');
+    showLogin(oauthFailed || error ? 'login.failed' : '');
     $('googleBtn').addEventListener('click', async () => {
       $('googleBtn').disabled = true;
       const { error: err } = await supabase.auth.signInWithOAuth({
@@ -47,8 +53,7 @@ async function boot() {
       });
       if (err) {
         $('googleBtn').disabled = false;
-        $('loginMsg').textContent = 'Nggak bisa membuka login Google. Cek koneksi, lalu coba lagi.';
-        $('loginMsg').hidden = false;
+        showMessage('login.openFailed');
       }
     });
     return;
@@ -74,7 +79,13 @@ async function boot() {
   });
 }
 
+document.addEventListener('click', (event) => {
+  const choice = event.target.closest('[data-lang]');
+  if (choice) setLang(choice.dataset.lang);
+});
+applyStatic();
+
 boot().catch((e) => {
   console.error(e);
-  showLogin('Aplikasi gagal dimuat. Muat ulang halaman ini.');
+  showLogin('login.crashed');
 });
