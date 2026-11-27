@@ -6,7 +6,9 @@ cd "$(dirname "$0")/.."
 DB=atomic_quest_test
 dropdb --if-exists "$DB"
 createdb "$DB"
-psql -q -v ON_ERROR_STOP=1 -d "$DB" -f tests/stub.sql -f migrations/*.sql
-psql -q -d "$DB" -f tests/rls.sql
+args=(-f tests/stub.sql)
+for m in migrations/*.sql; do args+=(-f "$m"); done
+psql -q -v ON_ERROR_STOP=1 -d "$DB" "${args[@]}"
+psql -q -d "$DB" -f tests/rls.sql -f tests/partners.sql
 dropdb "$DB"
 echo "All RLS tests passed."

@@ -3,6 +3,7 @@ import { World, drawHero, foeSprite, iconCanvas, SKINS, HAIRS, SHIRTS, FOE_COLOR
 import { t, locale, getLang, onLangChange, LANGS } from './i18n.js';
 import { configureAudio, unlockAudio, play, duration } from './audio.js';
 import { DAILY_XP_CAP, canRecord, cappedXp, recordedElsewhere, rootOf } from './rules.js';
+import { createPartner } from './partner.js';
 
 /* ===== DATA ===== */
 const ATTR={vit:{c:'#ff6f83',i:'heart'},ilm:{c:'#6fcbff',i:'book'},fok:{c:'#ffc94d',i:'bolt'},jiw:{c:'#b690ff',i:'leaf'},kar:{c:'#62e28f',i:'sword'}};
@@ -34,7 +35,7 @@ const blankCore=()=>({u:0,born:Date.now(),resetAt:0,onboarded:false,name:'',iden
 /* S.core = profile and habits; S.months['2026-11'] = {u, days:{date:{habitId:{s,xp}}}} */
 let S={core:blankCore(),months:{}};
 let LS='atomic-quest-v1';
-let account=null; /* set by startGame */
+let account=null,partner=null; /* set by startGame */
 function normalize(raw){
   const c=Object.assign(blankCore(),raw&&raw.core);
   ['habits','rewards','buys','reviews','seen'].forEach(f=>{if(!Array.isArray(c[f]))c[f]=[]});
@@ -53,14 +54,15 @@ let Cloud={status:'loading',mark(){},flush:async()=>{},pull:async()=>{},stop(){}
 let booted=false;
 function onCloudStatus(st){
   const hasCache=S.core.onboarded;
+  if(st==='cloud')partner?.refresh();
   if(!booted){
     if(st==='cloud'||hasCache){booted=true;render();maybeOnboard();if(st==='error')toast(t('toast.offline'));}
     else renderView();
   }else if(tab==='hero')renderView();
 }
-function onCloudData(){saveLocal();if(booted){render();if(S.core.onboarded&&modalKind==='onboard')closeModal();}}
-function touchCore(){S.core.u=Date.now();saveLocal();Cloud.mark('core');}
-function touchMonth(m){S.months[m].u=Date.now();saveLocal();Cloud.mark('log-'+m);}
+function onCloudData(){saveLocal();if(booted){render();if(S.core.onboarded&&modalKind==='onboard')closeModal();}partner?.changed();}
+function touchCore(){S.core.u=Date.now();saveLocal();Cloud.mark('core');partner?.changed();}
+function touchMonth(m){S.months[m].u=Date.now();saveLocal();Cloud.mark('log-'+m);partner?.changed();}
 
 /* ===== GAME RULES ===== */
 const entry=(day,id)=>S.months[day.slice(0,7)]?.days?.[day]?.[id];
@@ -185,16 +187,18 @@ function xpFor(h,mode,day){
   return Math.round(DIFF[h.diff].xp*(mode==='mini'?.5:1)*bonus);
 }
 const recordable=(id,mode,day)=>{const h=S.core.habits.find(x=>x.id===id);return h&&canRecord(S.core.habits,dayLog(day),h,mode)?h:null;};
+const seenByPartners=h=>partner.active()&&!!h.share;
+const sharedNote=h=>seenByPartners(h)?' '+t('ask.shared'):'';
 /* check-ins are final, so each one is confirmed first */
 function askRecord(id,mode){
   const day=viewDay(),h=recordable(id,mode,day);if(!h)return;
   const change=mode==='slip'&&entry(day,id)?.s==='resist';
-  const note=t(change?'ask.changeNote':mode==='resist'?'ask.resistNote':'ask.final');
+  const note=t(change?'ask.changeNote':mode==='resist'?'ask.resistNote':'ask.final')+sharedNote(h);
   ask(t(`ask.${mode}`,{name:h.name,xp:xpFor(h,mode,day)}),t('ask.yes'),()=>complete(id,mode,day),note);
 }
 function askMini(id){
   const day=viewDay(),h=recordable(id,'mini',day);if(!h)return;const today=day===key();
-  openModal('mini',`<h2>${t('mini.title')}</h2><p style="overflow-wrap:anywhere"><b>${esc(h.two||h.name)}</b></p><p class="sub">${t(today?'mini.help':'mini.helpPast',{xp:xpFor(h,'mini',day)})} ${t('ask.final')}</p>
+  openModal('mini',`<h2>${t('mini.title')}</h2><p style="overflow-wrap:anywhere"><b>${esc(h.two||h.name)}</b></p><p class="sub">${t(today?'mini.help':'mini.helpPast',{xp:xpFor(h,'mini',day)})} ${t('ask.final')}${sharedNote(h)}</p>
   <div class="row">${today?btn('timer',t('mini.start'),'gold',id):''}${btn('yes',t('mini.did'),today?'':'gold')}${btn('close',t('btn.cancel'),'ghost')}</div>`);
   confirmFn=()=>complete(id,'mini',day);
 }
@@ -220,7 +224,7 @@ function complete(id,mode,day){
 const clockText=()=>{const s=Math.max(0,Math.ceil((timer.end-Date.now())/1000));return[s,Math.floor(s/60)+':'+String(s%60).padStart(2,'0')]};
 function renderTimer(){const h=recordable(timer.id,'mini',timer.day);if(!h)return stopTimer();
   const choice=(mode,label,cls)=>btn('record',t(label,{xp:xpFor(h,mode,timer.day)}),cls,mode);
-  const body=timer.done?`<p>${t('timer.finished')} ${t('ask.final')}</p><div class="row">${choice('mini','timer.mini','good sm')}${choice('full','timer.full','gold sm')}${btn('timerStop',t('timer.skip'),'ghost sm')}</div>`
+  const body=timer.done?`<p>${t('timer.finished')} ${t('ask.final')}${sharedNote(h)}</p><div class="row">${choice('mini','timer.mini','good sm')}${choice('full','timer.full','gold sm')}${btn('timerStop',t('timer.skip'),'ghost sm')}</div>`
     :`<b id="clock">${clockText()[1]}</b><div class="row">${btn('timerDone',t('timer.done'),'good sm')}${btn('timerStop',t('timer.cancel'),'ghost sm')}</div>`;
   $('#timerBox').innerHTML=`<div class="timer frame" role="dialog" aria-label="${t('timer.label')}"><span>${esc(h.two||h.name)}</span>${body}</div>`;
 }
@@ -234,10 +238,10 @@ function finishTimer(){clearInterval(timer.iv);timer.done=true;World.training=fa
 function stopTimer(){if(timer)clearInterval(timer.iv);timer=null;World.training=false;$('#timerBox').innerHTML='';}
 
 /* ===== RENDER ===== */
-const TABS=[['quest','sword'],['card','scroll'],['hero','hero'],['ach','trophy'],['log','book'],['shop','coin']];
+const TABS=[['quest','sword'],['card','scroll'],['hero','hero'],['partner','party'],['ach','trophy'],['log','book'],['shop','coin']];
 const paintIcons=root=>root.querySelectorAll('canvas[data-icon]').forEach(cv=>iconCanvas(cv,cv.dataset.icon));
 function renderNav(){
-  $('#nav').innerHTML=TABS.map(([id,i])=>`<button type="button" data-tab="${id}"${id===tab?' aria-current="page"':''}><canvas data-icon="${i}"></canvas>${t('tab.'+id)}</button>`).join('');
+  $('#nav').innerHTML=TABS.map(([id,i])=>`<button type="button" data-tab="${id}"${id===tab?' aria-current="page"':''}><canvas data-icon="${i}"></canvas>${t('tab.'+id)}${id==='partner'&&partner.pending()?`<i class="dot">${partner.pending()}</i>`:''}</button>`).join('');
   paintIcons($('#nav'));
 }
 const langSwitch=()=>`<div class="seg lang" role="group" aria-label="${t('lang.label')}">${LANGS.map(l=>`<button type="button" class="btn sm" lang="${l}" data-lang="${l}" aria-pressed="${getLang()===l}">${l.toUpperCase()}</button>`).join('')}</div>`;
@@ -267,14 +271,15 @@ function currentFoe(){
 function renderView(){
   const v=$('#view');
   if(!booted){v.innerHTML=Cloud.status==='error'?`<div class="empty frame"><p>${t('load.failed')}</p>${btn('retry',t('btn.retry'),'gold')}${btn('logout',t('btn.logout'),'ghost')}</div>`:`<div class="empty frame">${t('load.busy')}</div>`;return;}
-  const keep=document.activeElement&&v.contains(document.activeElement)?document.activeElement.id:null;
+  const active=document.activeElement&&v.contains(document.activeElement)?document.activeElement:null,keep=active?.id,caret=active?.selectionStart;
   const hx=$('.heatwrap')?.scrollLeft;
   v.innerHTML=VIEWS[tab]();
   paintIcons(v);
   v.querySelectorAll('canvas[data-foe]').forEach(cv=>{const[type,col]=cv.dataset.foe.split(',');cv.width=cv.height=18;const sp=foeSprite(+type,col);cv.getContext('2d').drawImage(sp,0,18-sp.height>>1);});
+  if(tab==='partner')partner.paint(v);
   const av=$('#avatar');if(av){const g=av.getContext('2d');drawHero(g,10,8,S.core.look,R.level,0,false,0);}
   const hw=$('.heatwrap');if(hw)hw.scrollLeft=hx??hw.scrollWidth;
-  if(keep)document.getElementById(keep)?.focus();
+  if(keep){const el=document.getElementById(keep);el?.focus();if(caret!=null)el?.setSelectionRange?.(caret,caret);}
 }
 const btn=(act,label,cls='',id='',extra='')=>`<button type="button" class="btn ${cls}" data-act="${act}" ${id?`data-id="${esc(id)}"`:''} ${extra}>${label}</button>`;
 const lawChips=h=>`<div class="laws">${lawsOf(h).map(([n,on])=>`<span class="law ${on?'on':''}" title="${t(on?'law.on':'law.off')}">${t('law.'+n)}</span>`).join('')}</div>`;
@@ -283,6 +288,7 @@ function hint(h){
   if(n>=12&&h.diff<3)return t('hint.raise');
   if(n<=4)return t('hint.shrink');return'';
 }
+const sharedCue=h=>seenByPartners(h)?`<br><span class="shared">${t('card.shared')}</span>`:'';
 /* shown instead of the buttons once the day is decided */
 const lockNote=(day,text,cls,note=day===key()?'lock.today':'lock.past')=>`<div class="status ${cls}"><b>${text}</b><span>${t(note)}</span></div>`;
 function questCard(h,day){
@@ -293,7 +299,7 @@ function questCard(h,day){
     :superseded(h,dayLog(day))?lockNote(day,t('lock.renamed'),'')
     :`<div class="row">${btn('full',t('quest.done',{xp:xpFor(h,'full',day)}),'gold',h.id)}${btn('mini',t('quest.mini',{xp:xpFor(h,'mini',day)}),'',h.id)}</div>`;
   return`<article class="card frame ${e?'done':''}"><div class="top"><canvas data-icon="${ATTR[h.attr].i}"></canvas><div><h3>${esc(h.name)}</h3>
-  <div class="cue">${t('attr.'+h.attr)} · ${t('diff.'+h.diff)}${st?' · '+t('quest.streak',{n:st}):''}${cue?'<br>'+esc(cue):''}${h.two?'<br>'+t('quest.two',{text:esc(h.two)}):''}</div></div>${btn('edit',t('btn.edit'),'ghost sm',h.id)}</div>
+  <div class="cue">${t('attr.'+h.attr)} · ${t('diff.'+h.diff)}${st?' · '+t('quest.streak',{n:st}):''}${cue?'<br>'+esc(cue):''}${h.two?'<br>'+t('quest.two',{text:esc(h.two)}):''}${sharedCue(h)}</div></div>${btn('edit',t('btn.edit'),'ghost sm',h.id)}</div>
   ${lawChips(h)}
   ${actions}
   ${isDone(e)&&h.bundle?`<div class="unlock">${t('toast.reward',{text:esc(h.bundle)})}</div>`:''}${isDone(e)&&h.joy?`<div class="unlock">${t('quest.celebrate',{text:esc(h.joy)})}</div>`:''}
@@ -307,7 +313,7 @@ function foeCard(h,day){
     :superseded(h,dayLog(day))?lockNote(day,t('lock.renamed'),'')
     :`<div class="row">${btn('resist',t('foe.resist'),'gold',h.id)}${btn('slip',t('foe.slip'),'',h.id)}</div>`;
   return`<article class="card frame ${e?(e.s==='slip'?'slip':'done'):''}"><div class="top"><canvas data-foe="${i+f.kills},${FOE_COLORS[(i+f.kills)%5]}"></canvas><div><h3>${esc(h.name)}</h3>
-  <div class="cue">${t('foe.status',{hp:f.hp,max:FOE_MAX,kills:f.kills})}${plan.length?'<br>'+t('foe.moves',{text:plan.map(esc).join('; ')}):''}</div></div>${btn('edit',t('btn.edit'),'ghost sm',h.id)}</div>
+  <div class="cue">${t('foe.status',{hp:f.hp,max:FOE_MAX,kills:f.kills})}${plan.length?'<br>'+t('foe.moves',{text:plan.map(esc).join('; ')}):''}${sharedCue(h)}</div></div>${btn('edit',t('btn.edit'),'ghost sm',h.id)}</div>
   <div class="bar" style="--c:var(--bad)"><i style="width:${f.hp/FOE_MAX*100}%"></i></div>${lawChips(h)}
   ${actions}</article>`;
 }
@@ -337,11 +343,12 @@ hero(){
   const volumes=[1,2,3].map(v=>btn('volume',t('set.vol'+v),'sm',String(v),`aria-pressed="${c.volume===v}"${c.sound?'':' disabled'}`)).join('');
   return`<div class="head"><h2>${t('hero.title')}</h2>${btn('profile',t('hero.editId'),'sm')}</div>
   <div class="card frame"><canvas id="avatar" class="avatar" width="40" height="42"></canvas><h3 style="text-align:center">${esc(c.name||'Hero')} · ${t('title.'+R.title)}</h3>
-  <p style="text-align:center">${t('hero.iam',{identity:esc(c.identity||t('hero.defaultId'))})}</p><p class="sub" style="text-align:center">${t('hero.votes',{done:R.done,best:R.best})}</p></div>
+  <p style="text-align:center">${t('hero.iam',{identity:esc(c.identity||t('hero.defaultId'))})}</p><p class="sub" style="text-align:center">${t('hero.votes',{done:R.done,best:R.best})}</p>
+  ${partner.active()?`<div class="row" style="justify-content:center"><b class="pid">${t('hero.playerId',{id:esc(partner.playerId())})}</b>${btn('p-copy',t('partner.copy'),'ghost sm')}</div>`:`<p class="sub" style="text-align:center">${t('hero.noId')}</p>`}</div>
   <div class="card frame"><h3>${t('hero.attributes')}</h3><div class="stats">${Object.entries(ATTR).map(([k,a])=>`<div class="stat"><span>${t('attr.'+k)}</span><div class="bar" style="--c:${a.c}"><i style="width:${R.attr[k]/max*100}%"></i></div><span>${R.attr[k]}</span></div>`).join('')}</div></div>
   ${votes.length?`<div class="card frame"><h3>${t('hero.perHabit')}</h3>${votes.map(h=>`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span style="min-width:0;overflow-wrap:anywhere">${esc(h.name)}</span><b style="font-family:var(--fl)">${R.votes[h.id]||0}</b></div>`).join('')}</div>`:''}
   <div class="card frame"><h3>${t('hero.look')}</h3>${sw('skin',SKINS)}${sw('hair',HAIRS)}${sw('shirt',SHIRTS)}<p class="sub">${t('hero.gearHelp')}</p></div>
-  <div class="card frame"><h3>${t('hero.contract')}</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${c.contract?esc(c.contract):`<span class="sub">${t('hero.noContract')}</span>`}</p><div class="row">${btn('report',t('hero.report'),'gold sm')}</div></div>
+  <div class="card frame"><h3>${t('hero.contract')}</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${c.contract?esc(c.contract):`<span class="sub">${t('hero.noContract')}</span>`}</p><div class="row">${btn('p-open',t('hero.openPartner'),'gold sm')}</div></div>
   <div class="card frame"><h3>${t('hero.settings')}</h3>${setting(t('lang.label'),langSwitch())}${setting(t('set.sound'),`<div class="seg">${btn('sound',t(c.sound?'set.on':'set.off'),'sm','',`aria-pressed="${c.sound}"`)}</div>`)}${setting(t('set.volume'),`<div class="seg">${volumes}</div>`)}
   <p class="sub">${t('sync.'+Cloud.status)}</p><div class="row">${btn('export',t('set.export'),'sm')}${btn('import',t('set.import'),'sm')}${btn('guide',t('set.guide'),'ghost sm')}${btn('reset',t('set.reset'),'ghost sm')}</div></div>
   <div class="card frame"><h3>${t('hero.account')}</h3><p style="overflow-wrap:anywhere">${esc(account.email)}</p><div class="row">${btn('logout',t('btn.logout'),'sm')}${btn('delAccount',t('hero.delAccount'),'ghost sm')}</div><p class="sub"><a href="/privacy.html" style="color:var(--xp)">${t('hero.privacy')}</a></p></div>`;
@@ -377,9 +384,11 @@ log(){
   return`<h2>${t('log.title')}</h2>${chart}
   <div class="card frame"><h3>${t('log.tracker')}</h3><div class="heatwrap"><div class="heat">${cells}</div></div><p class="sub">${t('log.trackerHelp')}</p></div>
   <div class="card frame"><h3>${t('log.review')}</h3><p class="sub">${t('log.week',week)}</p>
+  ${partner.active()?`<p class="sub shared">${t('log.reviewShared')}</p>`:''}
   <form data-form="review">${Q.map(k=>`<label>${t('log.'+k)}<textarea id="${k}" name="${k}" maxlength="600" data-draft="1">${esc(reviewDraft[k]||'')}</textarea></label>`).join('')}<button class="btn gold">${t('log.saveReview')}</button></form></div>
-  ${S.core.reviews.slice().reverse().slice(0,8).map(r=>`<div class="card frame"><h3>${fmtDate(String(r.d))}</h3>${Q.filter(k=>r[k]).map(k=>`<p style="overflow-wrap:anywhere"><span class="sub">${t('log.'+k)}</span><br>${esc(r[k])}</p>`).join('')}</div>`).join('')}`;
+  ${S.core.reviews.slice().reverse().slice(0,8).map(r=>`<div class="card frame"><h3>${fmtDate(String(r.d))}</h3>${r.rid&&partner.active()?`<span class="cue shared">${t('log.shared')}</span>`:''}${Q.filter(k=>r[k]).map(k=>`<p style="overflow-wrap:anywhere"><span class="sub">${t('log.'+k)}</span><br>${esc(r[k])}</p>`).join('')}</div>`).join('')}`;
 },
+partner(){return partner.view();},
 shop(){
   const c=S.core;
   return`<div class="head"><div><h2>${t('shop.title')}</h2><p class="sub">${t('shop.sub')}</p></div><span class="lv" style="font-size:16px">${R.gold} GOLD</span></div>
@@ -412,6 +421,7 @@ function habitForm(h){
   <label>${t('habit.when')}<select id="f_when" name="when"><option value="any">${t('habit.whenAny')}</option><option value="set" ${h.time?'selected':''}>${t('habit.whenSet')}</option></select></label>
   <label data-when="set">${t('habit.time')}<input id="f_time" name="time" type="time" value="${esc(h.time||'')}"></label>
   <div data-for="good bad"><label>${t('habit.attr')}<select id="f_attr" name="attr">${opt(ATTR,'attr.',h.attr||'fok')}</select></label></div>
+  <div data-for="good bad" class="sharebox"><label class="pick"><input type="checkbox" id="f_share" name="share" ${h.share?'checked':''}><span>${t('habit.share')}</span></label><p class="sub">${t(partner.active()?'habit.shareHelp':'habit.shareOff')}</p></div>
   <fieldset data-for="good"><legend>${t('habit.laws')}</legend>
   <label>${t('habit.diff')}<select id="f_diff" name="diff">${opt(DIFF,'diff.',h.diff||2)}</select></label>
   ${field('stack',h.stack,t('habit.stackHelp'))}${field('place',h.place)}
@@ -430,7 +440,7 @@ function profileForm(){const c=S.core;openModal('profile',`<h2>${t('profile.titl
   <div class="row"><button class="btn gold">${t('btn.save')}</button>${btn('close',t('btn.cancel'),'ghost')}</div></form>`);}
 function onboard(){
   openModal('onboard',`${langSwitch()}<h2>${t('onboard.title')}</h2><p class="sub">${t('onboard.sub')}</p><form data-form="onboard">
-  <label>${t('profile.name')}<input id="o_name" name="name" required maxlength="24" placeholder="${t('onboard.namePh')}" value="${esc(account.firstName)}"></label>
+  <label>${t('profile.name')}<input id="o_name" name="name" required maxlength="24" placeholder="${t('onboard.namePh')}" value="${esc(partner.name()||account.firstName)}"></label>
   <label>${t('onboard.want')}<input id="o_identity" name="identity" required maxlength="100" placeholder="${t('onboard.wantPh')}"></label>
   <fieldset><legend>${t('onboard.starters')}</legend><p class="sub">${t('onboard.startersSub')}</p><div class="picks">${STARTERS.map((s,i)=>`<label class="pick"><input type="checkbox" id="st${i}" name="st${i}" ${s.on?'checked':''}><span>${MARK[s.k]} ${t(`starter.${s.id}.name`)}</span></label>`).join('')}</div></fieldset>
   <button class="btn gold">${t('onboard.go')}</button><div class="row">${btn('import',t('onboard.hasBackup'),'ghost sm')}${btn('logout',t('onboard.switch'),'ghost sm')}</div></form>`);
@@ -462,19 +472,21 @@ function applyBackup(text){
     saveLocal();Cloud.mark('core');closeModal();render();play('confirm');toast(t('import.ok'));
   }catch(e){play('error');toast(t('import.bad'));}
 }
-function report(){
-  const w=weekStats();
-  const text=t('report.text',{from:fmtDate(addDays(key(),-6)),to:fmtDate(key()),name:S.core.name,identity:S.core.identity,level:R.level,streak:R.streak,power:num(R.power),done:w.done,slip:w.slip,won:w.won});
-  const fallback=()=>{openModal('report',`<h2>${t('report.title')}</h2><textarea id="rp" rows="6" readonly>${esc(text)}</textarea>${btn('close',t('btn.close'),'gold')}`);$('#rp').select();};
-  if(navigator.clipboard)navigator.clipboard.writeText(text).then(()=>{play('confirm');toast(t('report.copied'));},fallback);else fallback();
-}
-
 /* ===== EVENTS ===== */
+function openTab(id){tab=id;play('cursor');if(tab==='partner')partner.refresh();render();if(innerWidth<900)scrollTo(0,0);}
+/* once partners are on, the hero name is the unique player name and the server decides whether it is free */
+async function takeName(d){
+  if(!partner.name()||d.name===partner.name())return true;
+  if(!await partner.rename(d.name))return false;
+  d.name=partner.name();return true;
+}
 document.addEventListener('click',ev=>{
   if(!account)return;
-  const nav=ev.target.closest('[data-tab]');if(nav){tab=nav.dataset.tab;play('cursor');render();if(innerWidth<900)scrollTo(0,0);return;}
+  const nav=ev.target.closest('[data-tab]');if(nav){openTab(nav.dataset.tab);return;}
   const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id,c=S.core;
-  if(['full','resist','slip'].includes(a))askRecord(id,a);
+  if(a==='p-open')openTab('partner');
+  else if(a.startsWith('p-'))partner.act(a,id);
+  else if(['full','resist','slip'].includes(a))askRecord(id,a);
   else if(a==='mini')askMini(id);
   else if(a==='record'){if(timer)complete(timer.id,id,timer.day);}
   else if(a==='day'){dayOffset=+id;play('cursor');render();}
@@ -490,7 +502,7 @@ document.addEventListener('click',ev=>{
       c.habits.push(Object.assign({},h,{id:uid(),root:rootOf(h),k:next,created:key(),archived:null}));h.archived=key();
     }else h.k=next;
     touchCore();play('cursor');afterChange();}
-  else if(a==='archive')ask(t('confirm.archive'),t('btn.delete'),()=>{const h=c.habits.find(x=>x.id===id);if(h){h.archived=key();touchCore();play('cancel');afterChange();}});
+  else if(a==='archive')ask(t('confirm.archive'),t('btn.delete'),()=>{const h=S.core.habits.find(x=>x.id===id);if(h){h.archived=key();touchCore();play('cancel');afterChange();}});
   else if(a==='close'){play('cancel');closeModal();if(!c.onboarded)onboard();}
   else if(a==='retry')Cloud.pull();
   else if(a==='logout')logout();
@@ -501,34 +513,43 @@ document.addEventListener('click',ev=>{
   else if(a==='sound'){c.sound=!c.sound;touchCore();render();play('confirm');}
   else if(a==='volume'){c.volume=+id;touchCore();render();play('confirm');}
   else if(a==='guide')guide();
-  else if(a==='report')report();
   else if(a==='export')exportData();
   else if(a==='import')importData();
-  else if(a==='reset')ask(t('confirm.reset'),t('confirm.resetYes'),()=>{play('cancel');const old=Object.keys(S.months);S={core:blankCore(),months:{}};S.core.resetAt=Date.now();touchCore();old.forEach(m=>Cloud.mark('log-'+m));tab='quest';render();onboard();});
-  else if(a==='buy'){const r=c.rewards.find(x=>x.id===id);if(r&&R.gold>=r.price)ask(t('confirm.buy',{name:r.name,price:r.price}),t('shop.redeem'),()=>{c.buys.push({d:key(),name:r.name,price:r.price});touchCore();play('coin');toast(t('toast.enjoy',{name:r.name}));afterChange(null,duration('coin'));});}
-  else if(a==='delReward')ask(t('confirm.delReward'),t('btn.delete'),()=>{c.rewards=c.rewards.filter(x=>x.id!==id);touchCore();play('cancel');renderView();});
+  else if(a==='reset')ask(t('confirm.reset'),t('confirm.resetYes'),async()=>{
+    try{await partner.clear();}catch(e){play('error');toast(t('partner.failed'));return;}
+    play('cancel');const old=Object.keys(S.months);S={core:blankCore(),months:{}};S.core.resetAt=Date.now();touchCore();old.forEach(m=>Cloud.mark('log-'+m));tab='quest';render();onboard();});
+  else if(a==='buy'){const r=c.rewards.find(x=>x.id===id);if(r&&R.gold>=r.price)ask(t('confirm.buy',{name:r.name,price:r.price}),t('shop.redeem'),()=>{S.core.buys.push({d:key(),name:r.name,price:r.price});touchCore();play('coin');toast(t('toast.enjoy',{name:r.name}));afterChange(null,duration('coin'));});}
+  else if(a==='delReward')ask(t('confirm.delReward'),t('btn.delete'),()=>{S.core.rewards=S.core.rewards.filter(x=>x.id!==id);touchCore();play('cancel');renderView();});
 });
-document.addEventListener('submit',ev=>{
+document.addEventListener('submit',async ev=>{
   ev.preventDefault();const f=ev.target,kind=f.dataset.form,d=Object.fromEntries(new FormData(f)),c=S.core;
   for(const k in d)d[k]=String(d[k]).trim();
+  if(kind.startsWith('p-')){partner.submit(kind,d);return;}
   const reject=message=>{play('error');toast(t(message));};
   const saved=()=>{play('confirm');return duration('confirm');};
   if(kind==='onboard'){
     if(!d.name||!d.identity)return reject('toast.needIdentity');
-    c.name=d.name;c.identity=d.identity;c.onboarded=true;
+    if(!await takeName(d))return;
+    const c=S.core;c.name=d.name;c.identity=d.identity;c.onboarded=true;
     STARTERS.forEach((s,i)=>{if(d['st'+i])c.habits.push(Object.assign({k:s.k,attr:s.attr,diff:s.diff||2,id:uid()+i,created:key()},Object.fromEntries(s.text.map(x=>[x,t(`starter.${s.id}.${x}`)]))));});
     touchCore();closeModal();tab='quest';play('start');World.play('level');afterChange(null,duration('start'));toast(t('toast.started'));
   }else if(kind==='habit'){
     if(!d.name)return reject('toast.noName');d.diff=+d.diff;if(d.when!=='set')d.time='';delete d.when;
     const old=c.habits.find(x=>x.id===f.dataset.id);
+    /* the date sharing was switched on: partners see check-ins from that day */
+    d.share=d.share&&d.k!=='neutral'?old?.share||key():'';
+    if(d.share!==(old?.share||''))d.shareAt=Date.now();
     if(old&&old.k!==d.k&&Object.keys(allDays()).some(x=>entry(x,old.id))){c.habits.push(Object.assign({},old,d,{id:uid(),root:rootOf(old),created:key(),archived:null}));old.archived=key();}
     else if(old)Object.assign(old,d);else c.habits.push(Object.assign(d,{id:uid(),created:key()}));
     touchCore();closeModal();afterChange(null,saved());
-  }else if(kind==='profile'){Object.assign(c,{name:d.name,identity:d.identity,contract:d.contract});touchCore();closeModal();saved();render();}
+  }else if(kind==='profile'){if(!await takeName(d))return;Object.assign(S.core,{name:d.name,identity:d.identity,contract:d.contract});touchCore();closeModal();saved();render();}
   else if(kind==='reward'){if(!d.name)return reject('toast.noName');c.rewards.push({id:uid(),name:d.name,price:Math.max(1,Math.round(+d.price||1))});touchCore();saved();f.reset();document.activeElement.blur();renderView();}
-  else if(kind==='review'){if(!Object.values(d).some(Boolean))return reject('toast.needAnswer');c.reviews.push(Object.assign({d:key()},d));if(c.reviews.length>60)c.reviews.shift();reviewDraft={};touchCore();toast(t('toast.reviewSaved'));document.activeElement.blur();afterChange(null,saved());}
+  else if(kind==='review'){if(!Object.values(d).some(Boolean))return reject('toast.needAnswer');c.reviews.push(Object.assign({d:key()},partner.active()?{rid:uid()}:{},d));if(c.reviews.length>60)c.reviews.shift();reviewDraft={};touchCore();toast(t('toast.reviewSaved'));document.activeElement.blur();afterChange(null,saved());}
 });
-document.addEventListener('input',ev=>{if(ev.target.dataset.draft)reviewDraft[ev.target.name]=ev.target.value;});
+document.addEventListener('input',ev=>{
+  if(ev.target.dataset.draft)reviewDraft[ev.target.name]=ev.target.value;
+  if(ev.target.dataset.pdraft)partner.draft(ev.target.dataset.pdraft,ev.target.value);
+});
 document.addEventListener('change',ev=>{
   if(ev.target.id==='f_k'||ev.target.id==='f_when')syncForm();
   if(ev.target.id==='bkFile'&&ev.target.files[0]){const r=new FileReader();r.onload=()=>applyBackup(String(r.result));r.readAsText(ev.target.files[0]);}
@@ -544,6 +565,14 @@ function changeLanguage(){
 export function startGame(opts){
   account=opts.account;LS='atomic-quest-v1:'+account.id;
   $('#game').hidden=false;
+  partner=createPartner({social:opts.social,ui:{esc,btn,fmtDate,toast,ask},game:{
+    core:()=>S.core,months:()=>S.months,today:()=>key(),level:()=>R?R.level:1,
+    ready:()=>booted&&Cloud.status==='cloud'&&S.core.onboarded,
+    async sync(){await Cloud.pull();await Cloud.flush();},
+    changed(){if(!booted)return;renderNav();if(tab==='partner'||tab==='hero')renderView();},
+    adoptName(name){if(S.core.onboarded&&S.core.name!==name){S.core.name=name;touchCore();render();}},
+    stopSharing(root){S.core.habits.filter(h=>rootOf(h)===root).forEach(h=>Object.assign(h,{share:'',shareAt:Date.now()}));touchCore();render();}
+  }});
   renderNav();
   onLangChange(changeLanguage);
   addEventListener('pointerdown',unlockAudio);addEventListener('keydown',unlockAudio);
@@ -553,7 +582,9 @@ export function startGame(opts){
   Cloud=opts.createSync({getState:()=>S,normalize,onChange:onCloudData,onStatus:onCloudStatus});
   render();
   Cloud.pull();
-  addEventListener('online',()=>Cloud.pull());
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')Cloud.pull();else Cloud.flush();});
+  addEventListener('online',()=>{Cloud.pull();partner.refresh();});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){Cloud.pull();partner.refresh();}else Cloud.flush();});
+  /* new requests and reactions arrive without reloading the page */
+  setInterval(()=>{if(booted&&document.visibilityState==='visible')partner.refresh();},45000);
   let shownDay=key();setInterval(()=>{if(key()!==shownDay){shownDay=key();dayOffset=0;render();}},30000);
 }

@@ -73,6 +73,7 @@ const ICONS={
  leaf:[".......GGG","....GGGGGG","..GGGGGWGG",".GGGGGWGGG",".GGGGWGGG.","GGGGWGGGG.","GGGWGGGG..",".GWGGGG...",".WGGG.....","W........."],
  sound:["....W.....","...WW...Y.","..WWW.Y..Y","WWWWW..Y.Y","WWWWW..Y.Y","WWWWW..Y.Y","WWWWW..Y.Y","..WWW.Y..Y","...WW...Y.","....W....."],
  mute:["....W.....","...WW.....","..WWW.....","WWWWWR...R","WWWWW.R.R.","WWWWW..R..","WWWWW.R.R.","..WWWR...R","...WW.....","....W....."],
+ party:["..BB..BB..",".BSSBBSSB.",".SSSSSSSS.",".SESSSSES.","..SS..SS..",".UUUUGGGG.","UUUUUGGGGG","UUUUUGGGGG","UU.UUGG.GG",".........."],
  clock:["...WWWW...",".WWUUUUWW.",".WUUBUUUW.","WUUUBUUUUW","WUUUBUUUUW","WUUUBBBUUW","WUUUUUUUUW",".WUUUUUUW.",".WWUUUUWW.","...WWWW..."]};
 const ICON_PAL={W:'#fff7e0',Y:'#ffc94d',B:'#7a4a2e',R:'#ff5d6c',U:'#4f8ff7',G:'#62e28f',S:'#f2bd94',E:'#1b1530'};
 const SKINS=['#ffd9b3','#f2bd94','#d1946a','#9c6444'];

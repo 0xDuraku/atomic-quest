@@ -3,7 +3,7 @@
  * Documents: "core" (profile, habits, rewards, reviews) and "log-YYYY-MM" (daily entries).
  * - Logs are merged per entry (date + habit) and the newest one wins,
  *   so check-ins from a phone and a laptop do not overwrite each other.
- * - Core: the newest version wins, but habits and trophies are combined.
+ * - Core: the newest version wins, but habits and trophies are combined and sharing follows the latest switch.
  * - Before writing, the server version is read and merged first.
  */
 
@@ -41,6 +41,15 @@ export function mergeMonth(a, b) {
   return out;
 }
 
+/* Privacy: whether a habit is shared follows the latest time it was switched, even if an older save wins overall. */
+function keepNewestSharing(habits, others) {
+  const byId = new Map(others.map((h) => [h.id, h]));
+  for (const habit of habits) {
+    const other = byId.get(habit.id);
+    if (other && (other.shareAt || 0) > (habit.shareAt || 0)) Object.assign(habit, { share: other.share, shareAt: other.shareAt });
+  }
+}
+
 /** Returns { core, replaced }. `replaced` means another save took over (full reset or restored backup). */
 export function mergeCore(local, remote) {
   if (local.born !== remote.born) {
@@ -52,6 +61,7 @@ export function mergeCore(local, remote) {
   const win = copy(remoteNewer ? remote : local), lose = remoteNewer ? local : remote;
   const have = new Set((win.habits || []).map((h) => h.id));
   win.habits = [...(win.habits || []), ...copy((lose.habits || []).filter((h) => !have.has(h.id)))];
+  keepNewestSharing(win.habits, lose.habits || []);
   win.seen = [...new Set([...(win.seen || []), ...(lose.seen || [])])];
   return { core: win, replaced: false };
 }

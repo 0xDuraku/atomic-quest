@@ -18,6 +18,7 @@ Inspired by the book *Atomic Habits* by James Clear. This project is not affilia
 | Honest tracking | Every check-in is confirmed first and final for the day; at most 150 XP counts per day |
 | 1% improvement | A compounding curve (a motivational scoring model) |
 | Regular reflection | Weekly review and a 12-week habit tracker |
+| Accountability partner | Opt-in partners with mutual approval, per-habit sharing, a shared timeline and ❤️ / 💔 reactions |
 
 Also: levels, character gear, trophies, a reward shop, Google sign-in, sync across devices,
 an **English / Indonesian** interface and classic 8-bit sound effects.
@@ -38,14 +39,21 @@ All pixel art is drawn in code and all sounds are synthesized with the Web Audio
 | `src/i18n.js`, `src/lang/` | Translations and language preference |
 | `src/sync.js` | Offline-friendly sync: logs merge per entry, the profile takes the newest version |
 | `src/store.js` | Access to the `saves` table |
+| `src/partner.js` | The Partner tab |
+| `src/share.js` | Decides what partners may receive (pure, unit tested) |
+| `src/social.js` | Access to the partner tables |
 | `supabase/migrations/` | Schema and Row Level Security |
 
-Every user can only read and change their own rows, enforced in the database by RLS.
+A save is only readable and writable by its owner, enforced in the database by RLS.
+Partners never read saves. The app copies shared check-ins and reviews into separate tables, which
+accepted partners can read. In the database a shared check-in is final (only "resisted" can become
+"slipped"); the owner can hide a habit from partners but cannot rewrite it.
 The browser uses the *publishable key*, which is safe to be public.
 Never commit a secret or `service_role` key, and never put one in a `VITE_*` variable.
 
-`delete_my_account()` is deliberately `security definer` so users can delete their own account.
-It only removes the caller's rows. The Supabase Security Advisor reports it as a warning.
+Three functions are deliberately `security definer`, and the Supabase Security Advisor reports them as warnings:
+`delete_my_account()` and `clear_my_shared_data()` only remove the caller's rows, and `find_players()`
+returns just the ID and name of players who turned partners on (it compares emails but never returns them).
 
 ## Run locally
 
@@ -60,7 +68,7 @@ Add `http://localhost:5173` in Supabase under Authentication > URL Configuration
 ## Tests
 
 ```bash
-npm test          # check-in rules, sync logic, translations, sound definitions
+npm test          # check-in rules, sharing rules, sync logic, translations, sound definitions
 npm run test:db   # RLS, needs an empty local Postgres server
 ```
 
@@ -85,6 +93,8 @@ Then add its button in `index.html` and its text in `public/privacy.html`.
 ## Limitations
 
 - XP is calculated in the browser, so it is not suited for a competitive leaderboard.
-- If the same profile is edited on two offline devices, profile fields take the newest version (habit lists are combined).
+- If the same profile is edited on two offline devices, profile fields take the newest version (habit lists are combined, and sharing follows the latest switch).
+- Check-ins are self-reported. The database keeps shared ones from being rewritten, but cannot know whether they are true.
+- Check-ins reach partners when the app is online; ones older than a week are not sent.
 - The free Vercel plan (Hobby) is for non-commercial use only. Upgrade before monetizing.
 - Free Supabase projects are paused after about a week without activity.

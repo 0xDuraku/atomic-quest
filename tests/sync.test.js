@@ -125,3 +125,12 @@ test('old saves without per-entry timestamps still merge', () => {
   const neu = { u: 20, days: { '2026-11-02': { h1: done } }, t: { '2026-11-02/h1': 20 } };
   assert.equal(Object.keys(mergeMonth(old, neu).days).length, 2);
 });
+
+test('stopping sharing is not undone by an older save from another device', () => {
+  const habit = (share, shareAt) => ({ id: 'a', name: 'Read', share, shareAt });
+  const stopped = { born: 1, u: 10, habits: [habit('', 10)] };
+  const stale = { born: 1, u: 20, habits: [habit('2026-11-01', 5)] };
+  for (const [local, remote] of [[stopped, stale], [stale, stopped]]) {
+    assert.equal(mergeCore(local, remote).core.habits[0].share, '');
+  }
+});

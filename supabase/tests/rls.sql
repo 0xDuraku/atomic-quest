@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
-insert into auth.users values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b');
+insert into auth.users (id) values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b');
 
 create function public.expect_error(q text, label text) returns void language plpgsql as $$
 begin

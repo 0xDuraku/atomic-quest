@@ -5,6 +5,7 @@ import { World } from './art.js';
 import { startGame } from './game.js';
 import { createSync } from './sync.js';
 import { supabaseStore } from './store.js';
+import { supabaseSocial } from './social.js';
 import { applyStatic, setLang } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -75,6 +76,7 @@ async function boot() {
         if (err) throw err;
       },
     },
+    social: supabaseSocial(supabase, user.id),
     createSync: (hooks) => createSync({ store: supabaseStore(supabase, user.id), ...hooks }),
   });
 }
