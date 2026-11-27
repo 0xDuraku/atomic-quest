@@ -174,3 +174,10 @@ legend{font:11px var(--fl);color:var(--gold);padding:0 6px}
 .login .btn{min-height:46px;font-size:16px}
 .warn{background:var(--dark);color:var(--gold);padding:9px 11px;font-size:13px}
 .legal{font-size:12px;color:var(--mute)}
+
+/* mini version and tomorrow notes */
+.target{display:grid;gap:2px;overflow-wrap:anywhere}
+.target b{font-size:20px}
+.soon{color:var(--gold);font-size:13px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px}
+.pair input{width:100%;min-width:0}

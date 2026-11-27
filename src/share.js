@@ -1,5 +1,5 @@
 /** What partners are allowed to see, derived from the local save. Pure, unit tested. */
-import { rootOf } from './rules.js';
+import { isDropped, rootOf, shiftDay } from './rules.js';
 
 /** Same rule as the database: letters, digits, single spaces, dot, dash, underscore. */
 const NAME_RULE = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,22}[A-Za-z0-9]$/;
@@ -12,18 +12,13 @@ const KINDS = ['full', 'mini', 'resist', 'slip'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const KEY = /^[A-Za-z0-9_-]{1,40}$/;
 
-function shiftDay(day, n) {
-  const [y, m, d] = day.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
-}
-
 /**
  * Habits that are shared right now. Records of one lineage (see rules.js) count as one habit,
  * and the newest record decides. `habit.share` holds the date sharing was switched on.
  */
 export function sharedHabits(habits) {
   const newest = new Map();
-  for (const habit of habits) newest.set(rootOf(habit), habit);
+  for (const habit of habits) if (!isDropped(habit)) newest.set(rootOf(habit), habit);
   return [...newest]
     .filter(([key, habit]) => KEY.test(key) && typeof habit.share === 'string' && DATE.test(habit.share))
     .map(([key, habit]) => ({ key, habit }));

@@ -14,8 +14,9 @@ Inspired by the book *Atomic Habits* by James Clear. This project is not affilia
 | Habit Scorecard (+ − =) | **+** becomes a Quest, **−** becomes a Monster, **=** is just recorded |
 | Identity | Every completed good habit is one vote for your identity |
 | The 4 laws and their inversions | "Equipment" on every quest and monster |
-| Two-minute rule | A mini version of each quest, with a timer |
-| Honest tracking | Every check-in is confirmed first and final for the day; at most 150 XP counts per day |
+| Two-Minute Rule | A mini version of each quest, measured as an action, a count or a timed session |
+| Honest tracking | Every check-in is confirmed first and final. The daily list is locked: new, deleted or re-rated habits take effect the next day (except on a player's first day) |
+| Progression | Every quest and monster on the day's list is worth XP, so there is no fixed daily limit |
 | 1% improvement | A compounding curve (a motivational scoring model) |
 | Regular reflection | Weekly review and a 12-week habit tracker |
 | Accountability partner | Opt-in partners with mutual approval, per-habit sharing, a shared timeline and ❤️ / 💔 reactions |
@@ -35,7 +36,7 @@ All pixel art is drawn in code and all sounds are synthesized with the Web Audio
 | `src/art.js` | Sprites and the pixel art world |
 | `src/audio.js` | 8-bit sound effects |
 | `src/game.js` | Game rules and screens |
-| `src/rules.js` | Check-in rules (locking, daily XP cap), unit tested |
+| `src/rules.js` | The daily list, check-in locking, XP totals and mini versions, unit tested |
 | `src/i18n.js`, `src/lang/` | Translations and language preference |
 | `src/sync.js` | Offline-friendly sync: logs merge per entry, the profile takes the newest version |
 | `src/store.js` | Access to the `saves` table |
