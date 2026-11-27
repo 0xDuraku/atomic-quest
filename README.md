@@ -15,6 +15,7 @@ Inspired by the book *Atomic Habits* by James Clear. This project is not affilia
 | Identity | Every completed good habit is one vote for your identity |
 | The 4 laws and their inversions | "Equipment" on every quest and monster |
 | Two-minute rule | A mini version of each quest, with a timer |
+| Honest tracking | Every check-in is confirmed first and final for the day; at most 150 XP counts per day |
 | 1% improvement | A compounding curve (a motivational scoring model) |
 | Regular reflection | Weekly review and a 12-week habit tracker |
 
@@ -33,6 +34,7 @@ All pixel art is drawn in code and all sounds are synthesized with the Web Audio
 | `src/art.js` | Sprites and the pixel art world |
 | `src/audio.js` | 8-bit sound effects |
 | `src/game.js` | Game rules and screens |
+| `src/rules.js` | Check-in rules (locking, daily XP cap), unit tested |
 | `src/i18n.js`, `src/lang/` | Translations and language preference |
 | `src/sync.js` | Offline-friendly sync: logs merge per entry, the profile takes the newest version |
 | `src/store.js` | Access to the `saves` table |
@@ -58,7 +60,7 @@ Add `http://localhost:5173` in Supabase under Authentication > URL Configuration
 ## Tests
 
 ```bash
-npm test          # sync logic, translations, sound definitions
+npm test          # check-in rules, sync logic, translations, sound definitions
 npm run test:db   # RLS, needs an empty local Postgres server
 ```
 
