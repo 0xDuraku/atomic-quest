@@ -29,6 +29,9 @@ export const SOUNDS = {
 
   /* battle: the hit lands when the hero reaches the monster */
   attack: [noise(0, 0.17, 0.22, 'bandpass', 900, 5200), noise(0.27, 0.13, 0.4, 'lowpass', 1800, 200), tone('pulse50', 55, 0.27, 0.15, 0.2, 31)],
+  /* a bow creaks, twangs and thuds; a spell gathers and bursts (timed to ATTACKS in items.js) */
+  bow: [noise(0.04, 0.36, 0.07, 'bandpass', 500, 1600), tone('triangle', 57, 0.45, 0.14, 0.34, 40), noise(0.47, 0.24, 0.2, 'bandpass', 4200, 900), noise(0.72, 0.13, 0.4, 'lowpass', 1600, 200), tone('pulse50', 52, 0.72, 0.15, 0.18, 31)],
+  magic: [...run('pulse12', [69, 73, 76, 81, 85, 88], 0.09, 0.14, 0.11), tone('triangle', 45, 0, 0.58, 0.22, 57), noise(0.58, 0.28, 0.12, 'highpass', 1500, 7000), noise(0.86, 0.42, 0.34, 'lowpass', 3200, 150), tone('pulse25', 86, 0.86, 0.45, 0.13, 55), tone('triangle', 41, 0.86, 0.35, 0.28, 29)],
   defeat: [noise(0, 0.34, 0.3, 'lowpass', 2600, 120), tone('pulse50', 67, 0, 0.34, 0.16, 36), ...run('pulse25', [74, 78, 81, 86], 0.085, 0.16, 0.15, 0.4), tone('triangle', 50, 0.4, 0.46, 0.28)],
   hurt: [tone('sawtooth', 57, 0, 0.26, 0.18, 33), noise(0, 0.11, 0.28, 'lowpass', 1400, 300), tone('pulse50', 40, 0.14, 0.2, 0.12, 33)],
 

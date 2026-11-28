@@ -8,6 +8,7 @@ import {
   ENTRY_VERSION, MINI_TYPES, activeOn, addHabit, canRecord, dayMaximum, dayReward, diffOn, editHabit, effectiveDay,
   entryXp, hasMini, miniFields, miniText, recordedElsewhere, removeHabit, rootOf, startOf,
 } from './rules.js';
+import { ATTACKS, GENDERS, ITEMS, SLOTS, WEAPONS, bestLook, canWear, itemsIn, keyOf, normalizeLook, statsOf, unlisted, unlocked } from './items.js';
 import { createPartner } from './partner.js';
 
 /* ===== DATA ===== */
@@ -36,14 +37,14 @@ const addDays=(k,n)=>{const d=toDate(k);d.setDate(d.getDate()+n);return key(d)};
 const fmtDate=k=>toDate(k).toLocaleDateString(locale(),{day:'numeric',month:'short'});
 const num=(n,d=2)=>n.toLocaleString(locale(),{minimumFractionDigits:d,maximumFractionDigits:d});
 
-const blankCore=()=>({u:0,born:Date.now(),resetAt:0,onboarded:false,start:'',name:'',identity:'',contract:'',look:{skin:1,hair:0,shirt:0},sound:true,volume:2,habits:[],rewards:[],buys:[],reviews:[],seen:[]});
+const blankCore=()=>({u:0,born:Date.now(),resetAt:0,onboarded:false,start:'',name:'',identity:'',contract:'',look:{skin:1,hair:0,shirt:0},sound:true,volume:2,habits:[],rewards:[],buys:[],reviews:[],seen:[],owned:[]});
 /* S.core = profile and habits; S.months['2026-11'] = {u, days:{date:{habitId:{s,xp,v}}}} */
 let S={core:blankCore(),months:{}};
 let LS='atomic-quest-v1';
 let account=null,partner=null; /* set by startGame */
 function normalize(raw){
   const c=Object.assign(blankCore(),raw&&raw.core);
-  ['habits','rewards','buys','reviews','seen'].forEach(f=>{if(!Array.isArray(c[f]))c[f]=[]});
+  ['habits','rewards','buys','reviews','seen','owned'].forEach(f=>{if(!Array.isArray(c[f]))c[f]=[]});
   c.look=Object.assign({skin:1,hair:0,shirt:0},c.look);
   c.volume=[1,2,3].includes(c.volume)?c.volume:2;
   c.habits=c.habits.filter(h=>h&&/^[\w-]+$/.test(h.id)).map(h=>Object.assign(h,{k:['good','bad','neutral'].includes(h.k)?h.k:'neutral',attr:ATTR[h.attr]?h.attr:'fok',diff:DIFF[h.diff]?+h.diff:2},miniFields(h),{past:Array.isArray(h.past)?h.past.filter(p=>p&&DIFF[p.diff]):undefined}));
@@ -65,7 +66,12 @@ function onCloudStatus(st){
     else renderView();
   }else if(tab==='hero')renderView();
 }
-function onCloudData(){saveLocal();if(booted){render();if(S.core.onboarded&&modalKind==='onboard')closeModal();}partner?.changed();}
+function onCloudData(){saveLocal();
+  if(booted){render();
+    /* the character may have been made on another device in the meantime */
+    if((modalKind==='onboard'&&S.core.onboarded)||(modalKind==='character'&&S.core.look.g))closeModal();
+    if(!modalKind)maybeOnboard();}
+  partner?.changed();}
 function touchCore(){S.core.u=Date.now();saveLocal();Cloud.mark('core');partner?.changed();}
 function touchMonth(m){S.months[m].u=Date.now();saveLocal();Cloud.mark('log-'+m);partner?.changed();}
 
@@ -177,21 +183,46 @@ function toast(msg){const box=$('#toasts');while(box.children.length>1)box.first
 /* ===== ACTIONS ===== */
 let R=null,tab='quest',dayOffset=0,timer=null,reviewDraft={};
 const viewDay=()=>addDays(key(),-dayOffset);
+/* cosmetics: what the player may wear, and what was earned since the save last listed it */
+const owned=()=>unlocked(statsOf(R,S.core),S.core.owned);
+function claimItems(){
+  const fresh=unlisted(statsOf(R,S.core),S.core.owned);
+  S.core.owned.push(...fresh.map(i=>i.key));
+  return fresh;
+}
+/* what the celebration window still has to show */
+let reward=null,celebration=null;
+function celebrate(){
+  if(!reward)return;
+  /* it waits if another window is open, so it never swallows a question */
+  if(modalKind&&modalKind!=='level'){celebration=setTimeout(celebrate,500);return;}
+  const{from,items}=reward,up=from!==null;
+  if(up)World.play('level');
+  openModal('level',`<div class="levelup"><h2>${t(up?'level.title':'item.title')}</h2>
+  ${up?`<p class="jump">Lv ${from} → ${R.level}</p><p>${t([3,5,10,20].includes(R.level)?`gear.${R.level}`:'level.default')}</p>`:''}
+  ${items.length?`${up?`<p><b>${t('item.new')}</b></p>`:''}<div class="items loot">${items.map(i=>itemTile(i.slot,i.id)).join('')}</div><p class="sub">${t('item.hint')}</p>`:''}
+  <button class="btn gold" data-act="close">${t('level.continue')}</button></div>`);
+  paintLooks($('#modalBox'));
+}
 /* `busy` is how long (in seconds) the sound of the current action lasts, so fanfares do not talk over it */
 function afterChange(before,busy=0){
   R=compute();
   const fresh=ACH.filter(a=>a[2](R)>=a[3]&&!S.core.seen.includes(a[0]));
   const levelUp=!!before&&R.level>before.level,levelAt=Math.max(.65,busy+.05);
-  if(fresh.length){S.core.seen.push(...fresh.map(a=>a[0]));touchCore();
-    setTimeout(()=>toast(t('toast.achievement',{names:fresh.map(a=>t(`ach.${a[0]}.name`)).join(', ')})),500);
-    play('trophy',levelUp?levelAt+duration('level')+.1:Math.max(.5,busy+.08));}
+  /* players who have not made their character yet get their items when they do */
+  const items=S.core.look.g?claimItems():[];
+  S.core.seen.push(...fresh.map(a=>a[0]));
+  if(fresh.length||items.length)touchCore();
+  if(fresh.length)setTimeout(()=>toast(t('toast.achievement',{names:fresh.map(a=>t(`ach.${a[0]}.name`)).join(', ')})),500);
+  if(fresh.length||items.length)play('trophy',levelUp?levelAt+duration('level')+.1:Math.max(.5,busy+.08));
   render();
-  if(levelUp){
-    play('level',levelAt);
-    /* the celebration waits if another window is open, so it never swallows a question */
-    const celebrate=()=>{if(modalKind&&modalKind!=='level'){setTimeout(celebrate,500);return;}World.play('level');
-      openModal('level',`<div class="levelup"><h2>${t('level.title')}</h2><p class="jump">Lv ${before.level} → ${R.level}</p><p>${t([3,5,10,20].includes(R.level)?`gear.${R.level}`:'level.default')}</p><button class="btn gold" data-act="close">${t('level.continue')}</button></div>`);};
-    setTimeout(celebrate,650);
+  if(levelUp)play('level',levelAt);
+  if(levelUp||items.length){
+    reward||={from:null,items:[]};
+    if(levelUp)reward.from??=before.level;
+    reward.items.push(...items);
+    /* without a level up, the action gets time to play out first */
+    clearTimeout(celebration);celebration=setTimeout(celebrate,levelUp?650:Math.max(1500,busy*1000+200));
   }
 }
 /* XP a check-in is worth, including the streak bonus of that habit */
@@ -224,10 +255,11 @@ function complete(id,mode,day){
   const before=R=compute(),xp=xpFor(h,mode,day);
   setLog(day,id,{s:mode,xp,v:ENTRY_VERSION});
   const after=compute(),gained=after.xp-before.xp,gain=()=>{if(gained>0)floatText('+'+gained+' XP','#ffe2a0');};
-  const sound={full:'quest',mini:'mini',resist:'attack',slip:'hurt'}[mode];
+  const weapon=ATTACKS[normalizeLook(S.core.look).w];
+  const sound=mode==='resist'?weapon.sound:{full:'quest',mini:'mini',slip:'hurt'}[mode];
   play(sound);let busy=duration(sound);
   if(mode==='slip'){World.focus=id;World.play('hurt');floatText('-12 HP','#ff8a92');toast(h.cost?t('toast.cost',{text:h.cost}):t('toast.slip'));}
-  else if(mode==='resist'){World.focus=id;World.play('attack');setTimeout(()=>{floatText('-1 HP','#fff','foe');gain();},300);}
+  else if(mode==='resist'){World.focus=id;World.play('attack');setTimeout(()=>{floatText('-1 HP','#fff','foe');gain();},weapon.hit*1000-120);}
   else{World.play('train');gain();if(h.bundle)toast(t('toast.reward',{text:h.bundle}));}
   const killed=after.kills>before.kills;
   if(killed){play('defeat',busy+.05);busy+=.05+duration('defeat');}
@@ -296,7 +328,8 @@ function renderView(){
   paintIcons(v);
   v.querySelectorAll('canvas[data-foe]').forEach(cv=>{const[type,color]=cv.dataset.foe.split(',');paintFoe(cv,+type,+color);});
   if(tab==='partner')partner.paint(v);
-  const av=$('#avatar');if(av)paintHero(av,S.core.look,R.level);
+  const av=$('#avatar');if(av)paintHero(av,S.core.look);
+  paintLooks(v);
   const hw=$('.heatwrap');if(hw)hw.scrollLeft=hx??hw.scrollWidth;
   if(keep){const el=document.getElementById(keep);el?.focus();if(caret!=null)el?.setSelectionRange?.(caret,caret);}
 }
@@ -341,6 +374,27 @@ function foeCard(h,day){
   <div class="bar" style="--c:var(--bad)"><i style="width:${f.hp/FOE_MAX*100}%"></i></div>${lawChips(h)}
   ${actions}</article>`;
 }
+/* ===== CHARACTER AND INVENTORY ===== a "part" is written as slot:value, like o:tunic or w:bow */
+const partOf=text=>{const[slot,id]=text.split(':');return{slot,value:slot==='t'?+id:id};};
+const partName=(slot,id)=>id===''?t('item.none'):t(slot==='g'?'gender.'+id:slot==='w'?'weapon.'+id:'item.'+keyOf(slot,id));
+/* each preview is the current character wearing that one part */
+function paintLooks(root,base=normalizeLook(S.core.look)){
+  root.querySelectorAll('canvas[data-wear]').forEach(cv=>{const{slot,value}=partOf(cv.dataset.wear);paintHero(cv,{...base,[slot]:value});});
+}
+const preview=(slot,id)=>`<canvas data-wear="${keyOf(slot,id)}" width="64" height="68" aria-hidden="true"></canvas><b>${partName(slot,id)}</b>`;
+function itemTile(slot,id){
+  const on=normalizeLook(S.core.look)[slot]===(slot==='t'?+id:id),open=slot==='g'||slot==='w'||canWear(owned(),slot,id);
+  const item=open?null:ITEMS.find(i=>i.key===keyOf(slot,id)),have=item&&Math.min(statsOf(R,S.core)[item.stat],item.goal);
+  return`<button type="button" class="item${open?'':' locked'}" data-act="wear" data-id="${keyOf(slot,id)}" aria-pressed="${on}"${open?'':' disabled'}>${preview(slot,id)}${item?`<small>${t('req.'+item.stat,{n:item.goal})}</small><small class="count">${have}/${item.goal}</small>`:''}</button>`;
+}
+const shelf=(slot,tiles)=>`<div class="shelf" role="group" aria-label="${t('slot.'+slot)}"><span>${t('slot.'+slot)}</span><div class="items">${tiles}</div></div>`;
+const choicesIn=slot=>(slot==='b'||slot==='h'?['']:[]).concat(itemsIn(slot).map(i=>i.id));
+function inventory(){
+  const have=owned(),got=ITEMS.filter(i=>have.has(i.key)).length;
+  return`<div class="card frame"><div class="head"><h3>${t('hero.inventory')}</h3><span class="sub">${t('item.count',{got,total:ITEMS.length})}</span></div>
+  ${shelf('w',WEAPONS.map(id=>itemTile('w',id)).join(''))}${SLOTS.map(slot=>shelf(slot,choicesIn(slot).map(id=>itemTile(slot,id)).join(''))).join('')}
+  <p class="sub">${t('item.help')}</p></div>`;
+}
 const VIEWS={
 quest(){
   const day=viewDay(),good=S.core.habits.filter(h=>h.k==='good'&&activeOn(h,day)),bad=S.core.habits.filter(h=>h.k==='bad'&&activeOn(h,day));
@@ -371,9 +425,10 @@ hero(){
   <div class="card frame"><canvas id="avatar" class="avatar" width="64" height="68"></canvas><h3 style="text-align:center">${esc(c.name||'Hero')} · ${t('title.'+R.title)}</h3>
   <p style="text-align:center">${t('hero.iam',{identity:esc(c.identity||t('hero.defaultId'))})}</p><p class="sub" style="text-align:center">${t('hero.votes',{done:R.done,best:R.best})}</p>
   ${partner.active()?`<div class="row" style="justify-content:center"><b class="pid">${t('hero.playerId',{id:esc(partner.playerId())})}</b>${btn('p-copy',t('partner.copy'),'ghost sm')}</div>`:`<p class="sub" style="text-align:center">${t('hero.noId')}</p>`}</div>
+  ${inventory()}
+  <div class="card frame"><h3>${t('hero.look')}</h3>${shelf('g',GENDERS.map(id=>itemTile('g',id)).join(''))}${sw('skin',SKINS)}${sw('hair',HAIRS)}${sw('shirt',SHIRTS)}</div>
   <div class="card frame"><h3>${t('hero.attributes')}</h3><div class="stats">${Object.entries(ATTR).map(([k,a])=>`<div class="stat"><span>${t('attr.'+k)}</span><div class="bar" style="--c:${a.c}"><i style="width:${R.attr[k]/max*100}%"></i></div><span>${R.attr[k]}</span></div>`).join('')}</div></div>
   ${votes.length?`<div class="card frame"><h3>${t('hero.perHabit')}</h3>${votes.map(h=>`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span style="min-width:0;overflow-wrap:anywhere">${esc(h.name)}</span><b style="font-family:var(--fl)">${R.votes[h.id]||0}</b></div>`).join('')}</div>`:''}
-  <div class="card frame"><h3>${t('hero.look')}</h3>${sw('skin',SKINS)}${sw('hair',HAIRS)}${sw('shirt',SHIRTS)}<p class="sub">${t('hero.gearHelp')}</p></div>
   <div class="card frame"><h3>${t('hero.contract')}</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${c.contract?esc(c.contract):`<span class="sub">${t('hero.noContract')}</span>`}</p><div class="row">${btn('p-open',t('hero.openPartner'),'gold sm')}</div></div>
   <div class="card frame"><h3>${t('hero.settings')}</h3>${setting(t('lang.label'),langSwitch())}${setting(t('set.graphics'),`<div class="seg">${['full','light'].map(q=>btn('gfx',t('set.gfx.'+q),'sm',q,`aria-pressed="${World.lite()===(q==='light')}"`)).join('')}</div>`)}${setting(t('set.sound'),`<div class="seg">${btn('sound',t(c.sound?'set.on':'set.off'),'sm','',`aria-pressed="${c.sound}"`)}</div>`)}${setting(t('set.volume'),`<div class="seg">${volumes}</div>`)}
   <p class="sub">${t('sync.'+Cloud.status)}</p><div class="row">${btn('export',t('set.export'),'sm')}${btn('import',t('set.import'),'sm')}${btn('guide',t('set.guide'),'ghost sm')}${btn('reset',t('set.reset'),'ghost sm')}</div></div>
@@ -431,13 +486,14 @@ function openModal(kind,html){if(!modalKind)lastFocus=document.activeElement;mod
   if(kind!=='level'&&kind!=='onboard')play('open');
   $('#modalBox').innerHTML=`<div class="veil"><div class="modal frame ${kind}" role="dialog" aria-modal="true">${html}</div></div>`;
   $('#modalBox').querySelector('input:not([type=hidden]):not([type=checkbox]),button:not([data-lang])')?.focus({preventScroll:true});}
-function closeModal(){modalKind=null;confirmFn=null;$('#modalBox').innerHTML='';lastFocus?.isConnected&&lastFocus.focus();}
+function closeModal(){if(modalKind==='level')reward=null;modalKind=null;confirmFn=null;$('#modalBox').innerHTML='';lastFocus?.isConnected&&lastFocus.focus();}
 function ask(text,yes,fn,note=''){openModal('confirm',`<p style="overflow-wrap:anywhere">${esc(text)}</p>${note?`<p class="sub">${esc(note)}</p>`:''}<div class="row">${btn('yes',yes,'gold')}${btn('close',t('btn.cancel'),'ghost')}</div>`);confirmFn=fn;}
 /* keep what the user already typed when a screen is re-rendered in another language */
 function keepFields(root,rerender){
-  const fields=[...root.querySelectorAll('input[id]:not([type=file]),textarea[id],select[id]')].map(el=>[el.id,el.type==='checkbox'?el.checked:el.value]);
+  const ticked=el=>el.type==='checkbox'||el.type==='radio';
+  const fields=[...root.querySelectorAll('input[id]:not([type=file]),textarea[id],select[id]')].map(el=>[el.id,ticked(el)?el.checked:el.value]);
   rerender();
-  for(const[id,value]of fields){const el=document.getElementById(id);if(el){if(el.type==='checkbox')el.checked=value;else el.value=value;}}
+  for(const[id,value]of fields){const el=document.getElementById(id);if(el){if(ticked(el))el.checked=value;else el.value=value;}}
 }
 const field=(name,val,note='')=>`<label>${t('habit.'+name)}<input id="f_${name}" name="${name}" maxlength="90" value="${esc(val||'')}" placeholder="${t(`habit.${name}Ph`)}">${note?`<small>${note}</small>`:''}</label>`;
 function habitForm(h){
@@ -477,10 +533,32 @@ function onboard(){
   openModal('onboard',`${langSwitch()}<h2>${t('onboard.title')}</h2><p class="sub">${t('onboard.sub')}</p><form data-form="onboard">
   <label>${t('profile.name')}<input id="o_name" name="name" required maxlength="24" placeholder="${t('onboard.namePh')}" value="${esc(partner.name()||account.firstName)}"></label>
   <label>${t('onboard.want')}<input id="o_identity" name="identity" required maxlength="100" placeholder="${t('onboard.wantPh')}"></label>
+  ${characterFields(normalizeLook(S.core.look),['g','o','w'])}
   <fieldset><legend>${t('onboard.starters')}</legend><p class="sub">${t('onboard.startersSub')}</p><div class="picks">${STARTERS.map((s,i)=>`<label class="pick"><input type="checkbox" id="st${i}" name="st${i}" ${s.on?'checked':''}><span>${MARK[s.k]} ${t(`starter.${s.id}.name`)}</span></label>`).join('')}</div></fieldset>
   <button class="btn gold">${t('onboard.go')}</button><div class="row">${btn('import',t('onboard.hasBackup'),'ghost sm')}${btn('logout',t('onboard.switch'),'ghost sm')}</div></form>`);
+  paintPicker();
 }
-function maybeOnboard(){if(!S.core.onboarded)onboard();}
+/* choosing a character: new players start with plain clothes, earlier players get the best they have earned */
+const STARTER_CHOICES={g:GENDERS,o:['leaf','rags'],w:WEAPONS};
+function characterFields(look,slots){
+  const choice=(slot,id)=>`<label class="item"><input type="radio" id="ch_${slot}_${id}" name="${slot}" value="${id}"${look[slot]===id?' checked':''}>${preview(slot,id)}</label>`;
+  return slots.map(slot=>shelf(slot,STARTER_CHOICES[slot].map(id=>choice(slot,id)).join(''))).join('');
+}
+/* the previews follow the other choices in the form */
+function paintPicker(){
+  const form=$('#modalBox form');if(!form)return;
+  const base=modalKind==='character'?bestLook(S.core.look,owned()):normalizeLook(S.core.look);
+  form.querySelectorAll('input[type=radio]:checked').forEach(el=>{base[el.name]=el.value;});
+  paintLooks(form,base);
+}
+function characterForm(){
+  const have=owned(),got=ITEMS.filter(i=>have.has(i.key)).length;
+  openModal('character',`${langSwitch()}<h2>${t('character.title')}</h2><p class="sub">${t('character.sub',{got,total:ITEMS.length})}</p>
+  <form data-form="character">${characterFields(normalizeLook(S.core.look),['g','w'])}<button class="btn gold">${t('character.go')}</button></form>`);
+  paintPicker();
+}
+const normalizeChoice=d=>{const look=normalizeLook(d);return{g:look.g,w:look.w};};
+function maybeOnboard(){if(!S.core.onboarded)onboard();else if(!S.core.look.g)characterForm();}
 function guide(){openModal('guide',`<h2>${t('guide.title')}</h2>${[1,2,3,4,5].map(i=>`<p><b>${t(`guide.${i}t`)}</b> ${t(`guide.${i}`)}</p>`).join('')}${btn('close',t('guide.ok'),'gold')}`);}
 
 /* ===== BACKUP ===== */
@@ -504,7 +582,7 @@ function applyBackup(text){
     const now=Date.now(),old=Object.keys(S.months),next=normalize(raw);
     next.core.born=now;next.core.resetAt=now;next.core.u=now;S=next;
     for(const m in S.months){const x=S.months[m];x.u=now+1;x.t={};for(const[d,l]of Object.entries(x.days))for(const id in l)x.t[d+'/'+id]=now+1;Cloud.mark('log-'+m);}old.filter(m=>!S.months[m]).forEach(m=>Cloud.mark('log-'+m));
-    saveLocal();Cloud.mark('core');closeModal();render();play('confirm');toast(t('import.ok'));
+    saveLocal();Cloud.mark('core');closeModal();render();play('confirm');toast(t('import.ok'));maybeOnboard();
   }catch(e){play('error');toast(t('import.bad'));}
 }
 /* ===== EVENTS ===== */
@@ -545,6 +623,9 @@ document.addEventListener('click',ev=>{
   else if(a==='yes'){const f=confirmFn;closeModal();f&&f();}
   else if(a==='profile')profileForm();
   else if(a==='look'){const[p,i]=id.split(':');c.look[p]=+i;touchCore();play('cursor');renderView();}
+  else if(a==='wear'){const{slot,value}=partOf(id);if(slot!=='g'&&slot!=='w'&&!canWear(owned(),slot,value))return;
+    c.look={...normalizeLook(c.look),[slot]:value};touchCore();play('confirm');renderView();
+    $('#modalBox').querySelectorAll('[data-act="wear"]').forEach(el=>{const p=partOf(el.dataset.id);el.setAttribute('aria-pressed',normalizeLook(c.look)[p.slot]===p.value);});}
   else if(a==='sound'){c.sound=!c.sound;touchCore();render();play('confirm');}
   else if(a==='volume'){c.volume=+id;touchCore();render();play('confirm');}
   else if(a==='gfx'){World.setQuality(id);play('confirm');renderView();}
@@ -553,7 +634,7 @@ document.addEventListener('click',ev=>{
   else if(a==='import')importData();
   else if(a==='reset')ask(t('confirm.reset'),t('confirm.resetYes'),async()=>{
     try{await partner.clear();}catch(e){play('error');toast(t('partner.failed'));return;}
-    play('cancel');const old=Object.keys(S.months);S={core:blankCore(),months:{}};S.core.resetAt=Date.now();touchCore();old.forEach(m=>Cloud.mark('log-'+m));tab='quest';render();onboard();});
+    play('cancel');reward=null;const old=Object.keys(S.months);S={core:blankCore(),months:{}};S.core.resetAt=Date.now();touchCore();old.forEach(m=>Cloud.mark('log-'+m));tab='quest';render();onboard();});
   else if(a==='buy'){const r=c.rewards.find(x=>x.id===id);if(r&&R.gold>=r.price)ask(t('confirm.buy',{name:r.name,price:r.price}),t('shop.redeem'),()=>{S.core.buys.push({d:key(),name:r.name,price:r.price});touchCore();play('coin');toast(t('toast.enjoy',{name:r.name}));afterChange(null,duration('coin'));});}
   else if(a==='delReward')ask(t('confirm.delReward'),t('btn.delete'),()=>{S.core.rewards=S.core.rewards.filter(x=>x.id!==id);touchCore();play('cancel');renderView();});
 });
@@ -567,8 +648,11 @@ document.addEventListener('submit',async ev=>{
     if(!d.name||!d.identity)return reject('toast.needIdentity');
     if(!await takeName(d))return;
     const c=S.core;c.name=d.name;c.identity=d.identity;c.onboarded=true;c.start=key();
+    c.look=normalizeLook({...c.look,g:d.g,o:d.o,w:d.w});
     STARTERS.forEach((s,i)=>{if(d['st'+i])addHabit(c.habits,{k:s.k,attr:s.attr,diff:s.diff||2,...miniFields(s.mini||{}),...Object.fromEntries(s.text.map(x=>[x,t(`starter.${s.id}.${x}`)]))},{id:uid()+i,today:key(),start:key()});});
     touchCore();closeModal();tab='quest';play('start');World.play('level');afterChange(null,duration('start'));toast(t('toast.started'));
+  }else if(kind==='character'){
+    c.look={...bestLook(c.look,owned()),...normalizeChoice(d)};claimItems();touchCore();closeModal();play('start');World.play('level');render();
   }else if(kind==='habit'){
     if(!d.name)return reject('toast.noName');d.diff=+d.diff;if(d.when!=='set')d.time='';delete d.when;
     const old=c.habits.find(x=>x.id===f.dataset.id);
@@ -589,14 +673,17 @@ document.addEventListener('input',ev=>{
 });
 document.addEventListener('change',ev=>{
   if(['f_k','f_when','f_miniType'].includes(ev.target.id))syncForm();
+  if(ev.target.type==='radio')paintPicker();
   if(ev.target.id==='bkFile'&&ev.target.files[0]){const r=new FileReader();r.onload=()=>applyBackup(String(r.result));r.readAsText(ev.target.files[0]);}
 });
-document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&modalKind&&modalKind!=='onboard'){play('cancel');closeModal();if(!S.core.onboarded)onboard();}});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&modalKind&&modalKind!=='onboard'&&modalKind!=='character'){play('cancel');closeModal();if(!S.core.onboarded)onboard();}});
 
 /* ===== START ===== */
 function changeLanguage(){
   play('cursor');renderNav();keepFields($('#view'),render);
   if(modalKind==='onboard')keepFields($('#modalBox'),onboard);
+  if(modalKind==='character')keepFields($('#modalBox'),characterForm);
+  if(modalKind==='onboard'||modalKind==='character')paintPicker();
   if(timer)renderTimer();
 }
 export function startGame(opts){

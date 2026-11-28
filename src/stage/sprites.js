@@ -1,24 +1,12 @@
-/** Characters, monsters and interface icons, all original designs drawn in code. */
+/** Monsters and interface icons, plus the cached pictures of everything. All original designs drawn in code. */
 import { Pix, ramp, mix, reseed, between, pick } from './pix.js';
+import { SKINS, INK, LEATHER, STEEL, drawHero } from './hero.js';
+import { normalizeLook } from '../items.js';
 
-export const SKINS = ['#ffd9b3', '#f2bd94', '#d1946a', '#9c6444'];
-export const HAIRS = ['#2b2238', '#7a4a2e', '#e0a93e', '#c8465a', '#4f8ff7', '#e9e6f7'];
-export const SHIRTS = ['#4f8ff7', '#e0556a', '#3fae72', '#8b5cf6', '#f08c38', '#4a4766'];
+export { SKINS, HAIRS, SHIRTS, HERO_SIZE } from './hero.js';
 export const FOE_COLORS = ['#8a45c8', '#d0506e', '#2f9f7a', '#d68a2c', '#3a8fd0'];
 export const FOE_TYPES = 4;
-
-export const HERO_SIZE = [64, 68];
 export const FOE_SIZE = [72, 72];
-
-const INK = '#120a16';
-const LEATHER = ['#271619', '#46271f', '#6e3f27', '#996036'];
-const PANTS = ['#17152a', '#25243f', '#363a59', '#4a5274'];
-const STEEL = ['#4b5670', '#8793ab', '#c3cee0', '#f2f7ff'];
-const CRYSTAL = ['#17507f', '#2a93c8', '#78e0ff', '#eafdff'];
-const RED = ['#430f24', '#6d1730', '#9c243c', '#c93a4a', '#ee6a5c'];
-
-/** What the character wears is decided by level (see the `gear.*` messages). */
-export const gearOf = (level) => ({ cape: level >= 5, crystal: level >= 10, crown: level >= 20 });
 
 const cache = new Map();
 const cached = (key, draw) => {
@@ -26,81 +14,9 @@ const cached = (key, draw) => {
   return cache.get(key);
 };
 
-/* ===== THE TRAVELLER ===== frame 0-3 breathes; pose 'ready' or 'strike' swings the sword */
-function drawHero(look, gear, frame, pose, blink) {
-  reseed(11);
-  const p = new Pix(...HERO_SIZE), lift = pose ? 0 : [0, 0, 1, 1][frame], wave = pose ? 3 : [0, 1, 2, 1][frame];
-  const lean = pose === 'strike' ? 4 : pose === 'ready' ? -2 : 0;
-  const X = 20 + lean, Y = lift;
-  const skinBase = SKINS[look.skin] || SKINS[1], shirtBase = SHIRTS[look.shirt] || SHIRTS[0];
-  const skin = ramp(skinBase).slice(1), hair = ramp(HAIRS[look.hair] || HAIRS[0]), shirt = ramp(shirtBase);
-  const mantle = shirt.map((c) => mix(c, '#0a0a1e', 0.34));
-  const scarf = ramp(look.shirt === 4 ? '#2f9a96' : '#e08a24').slice(1);
-  const blade = gear.crystal ? CRYSTAL : STEEL;
-
-  /* a long red cape from level 5, a short mantle before that */
-  if (gear.cape) {
-    p.poly([[X + 5, 27 + Y], [X + 19, 27 + Y], [X + 20, 42 + Y], [X + 15, 57], [X + 9, 53], [X + 3 - wave, 62], [X - 6 - wave, 56 - wave], [X, 38 + Y]], RED, 0.16);
-    p.line(X + 3, 34 + Y, X - 2 - wave, 56 - wave, RED[0]); p.line(X + 8, 36 + Y, X + 5, 55, RED[1]);
-    p.line(X - 5 - wave, 56 - wave, X + 2 - wave, 61, '#e7b84e');
-  } else {
-    p.poly([[X + 5, 27 + Y], [X + 19, 27 + Y], [X + 15, 40 + Y], [X + 9, 37 + Y], [X + 2 - wave, 42 + Y], [X + 1, 33 + Y]], mantle, 0.16);
-  }
-  /* legs and boots */
-  const stride = pose === 'strike' ? 4 : 0;
-  p.poly([[X + 7 - stride, 46], [X + 13 - stride / 2, 46], [X + 11 - stride, 60], [X + 6 - stride, 60]], PANTS);
-  p.poly([[X + 13, 46], [X + 19, 46], [X + 19 + stride, 60], [X + 14 + stride, 60]], PANTS);
-  p.poly([[X + 4 - stride, 57], [X + 12 - stride, 57], [X + 13 - stride, 65], [X + 4 - stride, 65]], LEATHER);
-  p.poly([[X + 14 + stride, 57], [X + 20 + stride, 57], [X + 24 + stride, 62], [X + 24 + stride, 65], [X + 14 + stride, 65]], LEATHER);
-  p.rect(X + 4 - stride, 58, 8, 1, LEATHER[3]); p.rect(X + 14 + stride, 58, 6, 1, LEATHER[3]);
-  /* tunic, belt, trim */
-  p.poly([[X + 6, 28 + Y], [X + 19, 28 + Y], [X + 20, 42 + Y], [X + 22, 50], [X + 15, 48], [X + 5, 50], [X + 6, 41 + Y]], shirt, 0.12);
-  p.line(X + 6, 49, X + 14, 47, '#e8d3a0'); p.line(X + 15, 47, X + 21, 49, '#e8d3a0');
-  p.rect(X + 6, 40 + Y, 14, 3, LEATHER[1]); p.rect(X + 6, 40 + Y, 14, 1, LEATHER[3]); p.rect(X + 14, 40 + Y, 3, 3, '#e7b84e'); p.set(X + 15, 41 + Y, LEATHER[0]);
-  p.line(X + 12, 30 + Y, X + 12, 39 + Y, shirt[0]); p.set(X + 14, 33 + Y, '#ffe08a'); p.set(X + 14, 36 + Y, '#ffe08a');
-  /* satchel with a journal */
-  p.line(X + 18, 29 + Y, X + 5, 41 + Y, LEATHER[2], 2);
-  p.poly([[X + 1, 41 + Y], [X + 9, 41 + Y], [X + 10, 49 + Y], [X + 2, 49 + Y]], LEATHER);
-  p.rect(X + 2, 42 + Y, 7, 2, LEATHER[3]); p.rect(X + 3, 39 + Y, 5, 2, '#d8c9a0'); p.set(X + 5, 45 + Y, '#e7b84e');
-  /* head */
-  p.ball(X + 14, 18 + Y, 9.2, 9.6, skin, -0.35, -0.6);
-  if (blink) { p.rect(X + 16, 20 + Y, 3, 1, INK); p.rect(X + 21, 20 + Y, 2, 1, INK); }
-  else { p.rect(X + 17, 18 + Y, 2, 3, INK); p.rect(X + 22, 18 + Y, 1, 3, INK); p.set(X + 17, 18 + Y, '#fff4e0'); }
-  p.set(X + 20, 23 + Y, skin[1]); p.set(X + 16, 22 + Y, mix(skinBase, '#d8506a', 0.4));
-  p.ball(X + 12, 12 + Y, 11, 7.6, hair.slice(0, 5));
-  p.ball(X + 7, 18 + Y, 5.4, 7.5, hair.slice(0, 5));
-  p.poly([[X + 13, 9 + Y], [X + 24, 11 + Y], [X + 25, 17 + Y], [X + 21, 14 + Y], [X + 19, 17 + Y], [X + 16, 13 + Y], [X + 13, 17 + Y]], hair.slice(0, 5), 0.2);
-  p.line(X + 9, 7 + Y, X + 16, 6 + Y, hair[4]); p.line(X + 4, 11 + Y, X + 7, 8 + Y, hair[4]);
-  p.line(X + 3, 19 + Y, X - wave, 23 + Y, hair[2], 2);
-  if (gear.crown) {
-    const gold = ['#8a5a14', '#c98a1e', '#f2bd3a', '#ffe68a'];
-    p.poly([[X + 7, 4 + Y], [X + 19, 4 + Y], [X + 19, 8 + Y], [X + 7, 8 + Y]], gold);
-    [[7, 0], [12, -1], [17, 0]].forEach(([x, y]) => p.poly([[X + x, 4 + Y], [X + x + 1.5, y + Y], [X + x + 3, 4 + Y]], gold));
-    p.rect(X + 12, 5 + Y, 2, 2, '#e0405a'); p.set(X + 8, 6 + Y, '#6fd6ff'); p.set(X + 17, 6 + Y, '#6fd6ff'); p.set(X + 13, Y, '#fff7d0');
-  }
-  /* scarf with a loose tail */
-  p.poly([[X + 5, 25 + Y], [X + 20, 25 + Y], [X + 21, 29 + Y], [X + 14, 31 + Y], [X + 6, 29 + Y]], scarf);
-  p.poly([[X + 6, 26 + Y], [X - 4 - wave, 27 + wave], [X - 10 - wave, 33 + wave / 2], [X - 3 - wave, 31 + wave], [X + 6, 30 + Y]], scarf, 0.2);
-  p.line(X + 7, 27 + Y, X + 19, 27 + Y, scarf[3]);
-  /* sword and sword arm */
-  const hand = pose === 'strike' ? [X + 29, 34] : pose === 'ready' ? [X + 5, 22] : [X + 22, 40 + Y];
-  const tip = pose === 'strike' ? [X + 43, 40] : pose === 'ready' ? [X - 12, 6] : [X + 36, 54 + Y];
-  p.line(hand[0], hand[1], tip[0], tip[1], blade[2], 2);
-  p.line(hand[0] + 1, hand[1] - 1, tip[0], tip[1] - 1, blade[3]);
-  if (gear.crystal) p.line(hand[0], hand[1] + 2, tip[0] - 1, tip[1] + 1, blade[1]);
-  const gx = Math.sign(tip[0] - hand[0]), gy = Math.sign(tip[1] - hand[1]);
-  p.line(hand[0] + gx * 3 - gy * 3, hand[1] + gy * 3 + gx * 3, hand[0] + gx * 3 + gy * 3, hand[1] + gy * 3 - gx * 3, '#e7b84e', 2);
-  const mx = (X + 17 + hand[0]) / 2, my = (31 + Y + hand[1]) / 2 + 1;
-  p.line(X + 16, 30 + Y, mx, my, shirt[2], 5); p.line(mx, my, hand[0] - 2, hand[1] - 2, shirt[3], 4);
-  p.ball(hand[0], hand[1], 2.6, 2.6, skin);
-  /* shoulder clasp */
-  p.ball(X + 17, 30 + Y, 3.6, 3.2, mantle); p.set(X + 16, 29 + Y, '#ffe08a'); p.set(X + 17, 29 + Y, '#e7b84e');
-  return p.outline(INK).canvas();
-}
-
-export function heroCanvas(look, level, frame = 0, pose = '', blink = false) {
-  const gear = gearOf(level), key = ['h', look.skin, look.hair, look.shirt, +gear.cape, +gear.crystal, +gear.crown, frame, pose, +blink].join('.');
-  return cached(key, () => drawHero(look, gear, frame, pose, blink));
+export function heroCanvas(look, frame = 0, pose = '', blink = false) {
+  const whole = normalizeLook(look);
+  return cached(['h', ...Object.values(whole), frame, pose, +blink].join('.'), () => drawHero(whole, frame, pose, blink));
 }
 
 /* ===== MONSTERS ===== */
@@ -247,5 +163,5 @@ function stamp(canvas, source) {
   canvas.getContext('2d').drawImage(source, 0, 0);
 }
 export const iconCanvas = (canvas, name) => stamp(canvas, iconSprite(name));
-export const paintHero = (canvas, look, level) => stamp(canvas, heroCanvas(look, level));
+export const paintHero = (canvas, look) => stamp(canvas, heroCanvas(look));
 export const paintFoe = (canvas, type, color) => stamp(canvas, foeCanvas(type, color));

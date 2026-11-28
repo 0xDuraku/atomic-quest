@@ -24,7 +24,7 @@ function drawStill(canvas) {
   const free = w - World.cover() / 3;
   const place = (sprite, x, tall) => g.drawImage(sprite, Math.round(x - sprite.width * tall / sprite.height / 2), Math.round(ground - tall + 3), Math.round(sprite.width * tall / sprite.height), Math.round(tall));
   const tall = Math.min(68, h * 0.55);
-  place(heroCanvas(info.look, info.level), free * 0.3, tall);
+  place(heroCanvas(info.look), free * 0.3, tall);
   if (info.foe) place(foeCanvas(info.foe.type, info.foe.color), free * 0.72, tall * 1.05);
 }
 function standIn(canvas) {
@@ -41,7 +41,7 @@ export const World = {
   training: false,
   reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
   /* the game replaces these */
-  info: () => ({ level: 1, streak: 0, look: { skin: 1, hair: 0, shirt: 0 }, foe: null }),
+  info: () => ({ level: 1, streak: 0, look: {}, foe: null }),
   cover: () => 0,
   onSlow: () => {},
   hour: () => new Date().getHours(),

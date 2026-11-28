@@ -4,23 +4,15 @@ import { createKit, discard, KEY } from './kit.js';
 import { createPost } from './post.js';
 import { buildPlace } from './places.js';
 import { heroCanvas, foeCanvas, FOE_COLORS } from './sprites.js';
+import { normalizeLook } from '../items.js';
 import { MOODS, placeOf, timeOf } from './mood.js';
-import { Pix } from './pix.js';
+import { createAttacks } from './attacks.js';
 
 const HOME = { hero: new THREE.Vector3(-3.15, 0, 1.25), foe: new THREE.Vector3(3.5, 0, 0.75) };
 const VIEW = new THREE.Vector3(0, 0.255, 1).normalize();
 const MAX_PARTICLES = 420;
 const ease = (k) => 1 - (1 - k) ** 3;
 const lerp = THREE.MathUtils.lerp;
-
-function slashArt() {
-  const p = new Pix(64, 64);
-  for (let a = -1.9; a < 1.2; a += 0.012) {
-    const w = Math.sin((a + 1.9) / 3.1 * Math.PI) * 7;
-    for (let r = 28 - w; r < 28; r += 0.6) p.set(30 + Math.cos(a) * r, 32 + Math.sin(a) * r, r > 25 ? '#ffffff' : '#9fe8ff');
-  }
-  return p.canvas();
-}
 
 /**
  * host: info() what to show, cover() pixels hidden on the right, flash() red flash,
@@ -40,9 +32,8 @@ export function createEngine(canvas, host) {
   scene.add(placeGroup, actorGroup);
   let mood = MOODS.night, kit = null, place = null, shownPlace = '';
   const actors = createKit(actorGroup, mood);
-  const slashCanvas = slashArt();
 
-  const hero = actors.billboard(heroCanvas({ skin: 1, hair: 0, shirt: 0 }, 1), 2.5, HOME.hero.x, HOME.hero.z, { glow: 0.3 });
+  const hero = actors.billboard(heroCanvas(), 2.5, HOME.hero.x, HOME.hero.z, { glow: 0.3 });
   const foe = actors.billboard(foeCanvas(0, 0), 2.75, HOME.foe.x, HOME.foe.z, { y: 0.12, glow: 0.5 });
   const heroShadow = actors.blob(HOME.hero.x, HOME.hero.z, 0.85, 0.36);
   const foeShadow = actors.blob(HOME.foe.x, HOME.foe.z, 1.25, 0.5, 0.6);
@@ -133,30 +124,6 @@ export function createEngine(canvas, host) {
       pillar.material.opacity = Math.sin(k * Math.PI) * (light ? 0.45 : 0.65); pillar.scale.set(1 - k * 0.5, 1, 1 - k * 0.5);
     }, { done: () => discard(pillar) });
   }
-  function attack() {
-    const to = HOME.foe.x - 2.1;
-    let slash = null;
-    timed(1.35, (k, p) => {
-      const t = k * 1.35;
-      if (t < 0.2) p.heroPose = 'ready';
-      else if (t < 0.42) { const u = (t - 0.2) / 0.22; p.heroPose = 'ready'; p.heroX = lerp(HOME.hero.x, to, ease(u)); p.heroY += Math.sin(u * Math.PI) * 0.7; }
-      else if (t < 0.95) {
-        const u = (t - 0.42) / 0.53;
-        if (!slash) {
-          slash = effect(new THREE.PlaneGeometry(3.4, 3.4), additive({ map: actors.tex(slashCanvas), color: new THREE.Color(2.4, 2.6, 3), fog: false }), HOME.foe.x - 0.4, 1.5, HOME.foe.z + 0.5);
-          burst(HOME.foe.x - 0.3, 1.5, HOME.foe.z + 0.4, [1.4, 2.6, 3], 55, 4.5);
-          shake = 0.22;
-        }
-        p.heroPose = 'strike'; p.heroX = to;
-        slash.material.opacity = 1 - u; slash.rotation.z = 0.5 - ease(u) * 1.3; slash.scale.setScalar(0.8 + u * 0.4);
-        p.foeX += Math.sin(u * 38) * 0.18 * (1 - u) + (1 - u) * 0.3; p.foeGlow += (1 - u) * 2.6;
-      } else {
-        const u = (t - 0.95) / 0.4;
-        if (slash) slash.visible = false;
-        p.heroX = lerp(to, HOME.hero.x, ease(u)); p.heroY += Math.sin(u * Math.PI) * 0.5;
-      }
-    }, { kind: 'fight', done: () => slash && discard(slash) });
-  }
   function hurt() {
     const to = HOME.hero.x + 1.9;
     let hit = false;
@@ -183,6 +150,12 @@ export function createEngine(canvas, host) {
       if (k * 5 > wave + 1) { wave += 1; burst(-6 + R() * 12, 2.5 + R() * 2, -2 + R() * 2, [[3, 2.2, 0.8], [1.2, 2.4, 3], [3, 0.9, 1.2], [1.2, 2.8, 1.2]][wave % 4], 36, 3.5); }
     }, { done: () => discard(ring) });
   }
+  const attacks = createAttacks({
+    home: HOME, actors, timed, effect, additive, spawn, burst,
+    shake: (amount) => { shake = amount; },
+  });
+  /* the attack follows the weapon in the hero's hand */
+  const attack = () => attacks(normalizeLook(info.look));
   const PLAYS = { train, attack, hurt, level: levelUp };
   function play(name) {
     if (!place) return;
@@ -269,7 +242,7 @@ export function createEngine(canvas, host) {
       pose.heroPose = swing < 0.45 ? 'ready' : swing < 0.75 ? 'strike' : '';
     }
     const beat = Math.floor(time * 3.4) % 4;
-    actors.frameOf(hero, heroCanvas(info.look, info.level, pose.heroPose ? 0 : beat, pose.heroPose, !pose.heroPose && pose.heroBlink));
+    actors.frameOf(hero, heroCanvas(info.look, pose.heroPose ? 0 : beat, pose.heroPose, !pose.heroPose && pose.heroBlink));
     hero.position.set(pose.heroX, pose.heroY, HOME.hero.z);
     heroShadow.position.x = pose.heroX;
     if (shownFoe) {

@@ -23,8 +23,21 @@ Built by **Duraku** out of a personal struggle to become better. Follow [@0xDura
 | Regular reflection | Weekly review and a 12-week habit tracker |
 | Accountability partner | Opt-in partners with mutual approval, per-habit sharing, a shared timeline and ❤️ / 💔 reactions |
 
-Also: levels, character gear, trophies, a reward shop, Google sign-in, sync across devices,
+Also: levels, a cosmetic inventory, trophies, a reward shop, Google sign-in, sync across devices,
 an **English / Indonesian** interface and classic 8-bit sound effects.
+
+## Your character
+
+Male or female, with a sword, a bow or a magic staff — each with its own attack animation and sound.
+Everyone starts in leaves or rags with a wooden weapon; the rest is earned and then stays yours.
+Items are cosmetic only.
+
+| Earned by | Unlocks |
+|---|---|
+| Level 3 / 5 / 10 / 20 | Tunic, leather, iron and knight armor |
+| Level 7 / 15 | Iron and crystal weapons |
+| 7-day streak / 7 perfect days in a row / 30-day streak | Red cape, butterfly wings, wings of light |
+| First quest / first weekly review / 5 monsters defeated | Headband, wizard hat, crown |
 
 ## The world
 
@@ -46,12 +59,13 @@ so there are no image or audio assets in the game. Fonts come from Google Fonts.
 
 | Path | Role |
 |---|---|
-| `src/stage/sprites.js`, `pix.js` | Characters, monsters and icons, painted pixel by pixel in code |
+| `src/stage/hero.js`, `sprites.js`, `pix.js` | Characters, monsters and icons, painted pixel by pixel in code |
 | `src/stage/places.js`, `textures.js`, `mood.js` | The four places, their textures and the time of day |
-| `src/stage/engine.js`, `post.js`, `kit.js` | The 3D scene: camera, animations, particles and camera effects |
+| `src/stage/engine.js`, `attacks.js`, `post.js`, `kit.js` | The 3D scene: camera, weapon animations, particles and camera effects |
 | `src/stage/world.js` | What the game talks to; loads the 3D engine or draws the fallback |
 | `src/audio.js` | 8-bit sound effects |
 | `src/game.js` | Game rules and screens |
+| `src/items.js` | The cosmetic inventory and what unlocks it, unit tested |
 | `src/rules.js` | The daily list, check-in locking, XP totals and mini versions, unit tested |
 | `src/i18n.js`, `src/lang/` | Translations and language preference |
 | `src/sync.js` | Offline-friendly sync: logs merge per entry, the profile takes the newest version |

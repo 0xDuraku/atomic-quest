@@ -6,8 +6,9 @@ import { SOUNDS, duration, play } from '../src/audio.js';
 test('every sound the game asks for is defined', () => {
   const code = ['game.js', 'partner.js'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n');
   const used = [...code.matchAll(/(?<![.\w])(?:play|duration)\('(\w+)'/g)].map((m) => m[1]);
-  const mapped = [...code.match(/const sound=\{([^}]*)\}/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
-  assert.ok(used.length > 20 && mapped.length === 4);
+  /* the sounds of the check-ins; resisting uses the weapon's own sound, covered in items.test.js */
+  const mapped = [...code.match(/\{full:'(\w+)',mini:'(\w+)',slip:'(\w+)'\}/)].slice(1);
+  assert.ok(used.length > 20 && mapped.length === 3);
   assert.deepEqual([...used, ...mapped].filter((name) => !SOUNDS[name]), []);
 });
 

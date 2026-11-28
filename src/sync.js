@@ -62,7 +62,10 @@ export function mergeCore(local, remote) {
   const have = new Set((win.habits || []).map((h) => h.id));
   win.habits = [...(win.habits || []), ...copy((lose.habits || []).filter((h) => !have.has(h.id)))];
   keepNewestSharing(win.habits, lose.habits || []);
-  win.seen = [...new Set([...(win.seen || []), ...(lose.seen || [])])];
+  /* trophies and items are never taken away */
+  for (const list of ['seen', 'owned']) win[list] = [...new Set([...(win[list] || []), ...(lose[list] || [])])];
+  /* a character made on one device survives a newer save from a device that has not made one yet */
+  if (!win.look?.g && lose.look?.g) win.look = copy(lose.look);
   return { core: win, replaced: false };
 }
 

@@ -134,3 +134,16 @@ test('stopping sharing is not undone by an older save from another device', () =
     assert.equal(mergeCore(local, remote).core.habits[0].share, '');
   }
 });
+
+test('items and the character are never lost to a newer save from another device', () => {
+  const chosen = { born: 1, u: 10, habits: [], seen: ['first'], owned: ['b:cape'], look: { skin: 1, g: 'f', w: 'bow' } };
+  const older = { born: 1, u: 20, habits: [], seen: [], owned: ['o:tunic'], look: { skin: 2 } };
+  for (const [local, remote] of [[chosen, older], [older, chosen]]) {
+    const { core } = mergeCore(local, remote);
+    assert.deepEqual([...core.owned].sort(), ['b:cape', 'o:tunic']);
+    assert.deepEqual(core.look, chosen.look);
+    assert.deepEqual(core.seen, ['first']);
+  }
+  const changed = { born: 1, u: 30, habits: [], look: { skin: 1, g: 'm', w: 'staff' } };
+  assert.equal(mergeCore(chosen, changed).core.look.w, 'staff');
+});

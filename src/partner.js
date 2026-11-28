@@ -3,6 +3,7 @@ import { t } from './i18n.js';
 import { play } from './audio.js';
 import { paintHero } from './stage/sprites.js';
 import { cleanName, isValidName, publication, sharedHabits } from './share.js';
+import { normalizeLook } from './items.js';
 
 const EMOJI = { love: '❤️', break: '💔' };
 const KIND_STYLE = { full: 'good', mini: 'good', resist: 'good', slip: 'bad' };
@@ -68,8 +69,8 @@ export function createPartner({ social, ui, game }) {
       feed = await social.feed();
       game.changed();
     }
-    const level = game.level(), look = game.core().look;
-    const same = me.level === level && ['skin', 'hair', 'shirt'].every((k) => me.look?.[k] === look[k]);
+    const level = game.level(), look = normalizeLook(game.core().look);
+    const same = me.level === level && Object.entries(look).every(([k, v]) => me.look?.[k] === v);
     if (!same) me = await social.updateProfile({ level, look });
   }
 
@@ -93,7 +94,7 @@ export function createPartner({ social, ui, game }) {
     } finally { busy = false; }
   }
   async function activate(raw) {
-    const ok = await claim(raw, (name) => social.createProfile({ name, level: game.level(), look: game.core().look }));
+    const ok = await claim(raw, (name) => social.createProfile({ name, level: game.level(), look: normalizeLook(game.core().look) }));
     if (!ok) return;
     view = 'people';
     play('confirm');
@@ -262,10 +263,8 @@ export function createPartner({ social, ui, game }) {
     paint(root) {
       root.querySelectorAll('canvas[data-player]').forEach((canvas) => {
         const id = canvas.dataset.player;
-        const p = id === myId ? { look: game.core().look, level: game.level() } : people[id];
-        const pick = (v) => (Number.isInteger(v) && v >= 0 && v < 12 ? v : 0);
-        const look = { skin: pick(p?.look?.skin), hair: pick(p?.look?.hair), shirt: pick(p?.look?.shirt) };
-        paintHero(canvas, look, +p?.level || 1);
+        /* other players' looks are repaired by the painter, so anything odd falls back to the plain start */
+        paintHero(canvas, id === myId ? game.core().look : people[id]?.look);
       });
     },
   };
