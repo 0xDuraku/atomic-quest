@@ -1,7 +1,7 @@
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export default {
-  'app.description': 'A pixel art RPG habit tracker. Level yourself up 1% a day.',
+  'app.description': 'An RPG habit tracker. Level yourself up 1% a day.',
   'lang.label': 'Language',
 
   'login.intro': 'Level yourself up 1% a day. An RPG-style habit tracker with daily quests, bad-habit monsters, trophies and a weekly review.',
@@ -14,9 +14,9 @@ export default {
   'login.failed': 'Sign-in did not work. Please try again.',
   'login.openFailed': 'Could not open Google sign-in. Check your connection and try again.',
   'login.crashed': 'The app failed to load. Please reload the page.',
-  'aria.camp': 'Pixel art character at a campsite',
+  'aria.camp': 'A pixel character in a village at night',
   'aria.hero': 'Your character',
-  'aria.scene': 'Pixel art scenery with your character',
+  'aria.scene': 'Your character and the monster in the scenery',
   'aria.menu': 'Menu',
 
   'tab.quest': 'Quests', 'tab.card': 'Scorecard', 'tab.hero': 'Hero', 'tab.ach': 'Trophies', 'tab.log': 'Journal', 'tab.shop': 'Shop',
@@ -66,7 +66,7 @@ export default {
   'ach.p120.name': 'Compounding', 'ach.p120.desc': 'Push the 1% index past 1.20×',
   'toast.achievement': 'Achievement unlocked: {names}',
 
-  'gear.3': 'A little fairy now follows you.',
+  'gear.3': 'A little light spirit now follows you.',
   'gear.5': 'Red cape equipped. You moved to Consistency Village.',
   'gear.10': 'Crystal sword obtained. You moved to Crystal Forest.',
   'gear.20': 'Crown obtained. Welcome to the Sky Fortress.',
@@ -75,6 +75,7 @@ export default {
   'level.continue': 'Keep grinding',
 
   'toast.offline': 'You are offline. Changes are saved on this device for now.',
+  'toast.gfxLight': 'Switched to light graphics so the game stays smooth. You can change this in Hero settings.',
   'toast.cost': 'Your consequence: {text}',
   'toast.slip': 'Logged. Honesty counts, win it back tomorrow.',
   'toast.reward': 'Reward unlocked: {text}',
@@ -128,7 +129,7 @@ export default {
   'hero.votes': ({ done, best }) => `${plural(done, 'vote', 'votes')} cast for this identity. Best streak: ${plural(best, 'day', 'days')}.`,
   'hero.attributes': 'Attributes', 'hero.perHabit': 'Votes per habit',
   'hero.look': 'Appearance', 'hero.skin': 'Skin', 'hero.hair': 'Hair', 'hero.shirt': 'Shirt', 'hero.color': '{part} color {n}',
-  'hero.gearHelp': 'Lv 3 fairy companion, Lv 5 cape, Lv 10 crystal sword, Lv 20 crown.',
+  'hero.gearHelp': 'Lv 3 light spirit, Lv 5 cape, Lv 10 crystal sword, Lv 20 crown.',
   'hero.contract': 'Contract & partner',
   'hero.noContract': 'No contract yet. Write your promise, your partner’s name and the consequence in Edit identity.',
  
@@ -139,6 +140,7 @@ export default {
   'sync.loading': 'Connecting to the cloud…',
   'set.sound': 'Sound', 'set.on': 'On', 'set.off': 'Off', 'set.volume': 'Volume',
   'set.vol1': 'Low', 'set.vol2': 'Medium', 'set.vol3': 'High',
+  'set.graphics': 'Graphics', 'set.gfx.full': 'Full', 'set.gfx.light': 'Light',
   'set.export': 'Back up data', 'set.import': 'Restore backup', 'set.guide': 'How to play', 'set.reset': 'Erase all data',
 
   'ach.title': 'Trophies', 'ach.count': '{got} of {total} unlocked', 'ach.unlocked': 'Unlocked',

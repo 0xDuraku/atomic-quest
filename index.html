@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="A pixel art RPG habit tracker. Level yourself up 1% a day.">
-<meta name="theme-color" content="#15122e">
+<meta name="description" content="An RPG habit tracker. Level yourself up 1% a day.">
+<meta name="theme-color" content="#0b0e1d">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <title>Atomic Quest</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;700&family=Silkscreen:wght@400;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Crimson+Pro:wght@400;500;600;700&display=swap">
 </head>
 <body>
 <main class="login" id="login" hidden>
-  <div class="frame">
-    <div class="scene"><canvas id="loginWorld" role="img" data-i18n-label="aria.camp" aria-label="Pixel art character at a campsite"></canvas></div>
-    <div class="body">
+    <div class="scene"><canvas id="loginWorld" role="img" data-i18n-label="aria.camp" aria-label="A pixel character in a village at night"></canvas></div>
+    <div class="body frame ornate">
       <div class="seg lang" role="group" aria-label="Language" data-i18n-label="lang.label">
         <button type="button" class="btn sm" lang="en" data-lang="en">EN</button>
         <button type="button" class="btn sm" lang="id" data-lang="id">ID</button>
@@ -25,13 +25,12 @@
       <p class="warn" id="loginMsg" role="alert" hidden></p>
       <p class="legal"><span data-i18n="login.agree">Free. By signing in you accept the</span> <a href="/privacy.html" data-i18n="login.privacy">privacy policy</a>.<br><span data-i18n="login.credit">Inspired by the book Atomic Habits by James Clear. Not affiliated with the author or publisher.</span></p>
     </div>
-  </div>
 </main>
 <div class="app" id="game" hidden>
   <section class="stage" data-i18n-label="aria.hero" aria-label="Your character">
     <div class="frame">
       <div class="scene" id="scene">
-        <canvas id="world" role="img" data-i18n-label="aria.scene" aria-label="Pixel art scenery with your character"></canvas>
+        <canvas id="world" role="img" data-i18n-label="aria.scene" aria-label="Your character and the monster in the scenery"></canvas>
         <span class="tag" id="placeTag"></span><span class="tag" id="foeTag" hidden></span>
         <div class="tools" id="tools"></div>
       </div>

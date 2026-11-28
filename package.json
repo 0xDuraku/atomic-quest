@@ -2,7 +2,7 @@
   "name": "atomic-quest",
   "version": "1.0.0",
   "private": true,
-  "description": "A pixel art RPG habit tracker: level yourself up 1% a day",
+  "description": "A 2.5D RPG habit tracker: level yourself up 1% a day",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,7 +15,8 @@
     "node": ">=22.12"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.119.2"
+    "@supabase/supabase-js": "2.119.2",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "vite": "8.3.8"

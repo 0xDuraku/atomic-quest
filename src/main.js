@@ -1,7 +1,7 @@
 /** Entry point: sign-in screen, session handling and wiring the game to Supabase. */
 import { createClient } from '@supabase/supabase-js';
 import './style.css';
-import { World } from './art.js';
+import { World } from './stage/world.js';
 import { startGame } from './game.js';
 import { createSync } from './sync.js';
 import { supabaseStore } from './store.js';
@@ -21,6 +21,9 @@ function showMessage(messageKey) {
 
 function showLogin(messageKey) {
   $('login').hidden = false;
+  /* a traveller and a monster greet new players; on wide screens the sign-in panel covers the right side */
+  World.info = () => ({ level: 5, streak: 0, look: { skin: 1, hair: 0, shirt: 0 }, foe: { id: 'greeter', type: 0, color: 0 } });
+  World.cover = () => (innerWidth >= 900 ? document.querySelector('.login .body').offsetWidth : 0);
   World.init($('loginWorld'));
   if (/Instagram|FBAN|FBAV|Line\/|TikTok|musical_ly|; wv\)/i.test(navigator.userAgent)) $('inApp').hidden = false;
   if (messageKey) showMessage(messageKey);

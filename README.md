@@ -1,11 +1,11 @@
 # Atomic Quest
 
-A pixel art RPG habit tracker. Getting 1% better every day becomes grinding levels for your own main character.
+A 2.5D RPG habit tracker. Getting 1% better every day becomes grinding levels for your own main character.
 Inspired by the book *Atomic Habits* by James Clear. This project is not affiliated with the author or publisher.
 
 **Live:** https://atomic-quest.vercel.app
 
-![Game screenshot](docs/screenshot.png)
+![Game screenshot](docs/screenshot.jpg)
 
 ## Features
 
@@ -24,16 +24,30 @@ Inspired by the book *Atomic Habits* by James Clear. This project is not affilia
 Also: levels, character gear, trophies, a reward shop, Google sign-in, sync across devices,
 an **English / Indonesian** interface and classic 8-bit sound effects.
 
+## The world
+
+Pixel sprites stand in a small 3D diorama with dynamic light, depth of field, bloom and particles.
+
+- Four places that unlock with your level: Starter Camp, Consistency Village (Lv 5), Crystal Forest (Lv 10) and Sky Fortress (Lv 20).
+- Night, dawn, day and dusk follow the clock on your device.
+- Completing a quest, resisting or slipping, and levelling up each have their own animation.
+- Weak devices switch to a **Light** graphics mode (also selectable in Hero settings). Without WebGL the game
+  still works and shows a still picture of your character.
+
 ## Tech
 
-Vanilla JavaScript + Canvas, Vite, Supabase (Auth + Postgres + RLS), Vercel.
-All pixel art is drawn in code and all sounds are synthesized with the Web Audio API, so there are no image or audio assets in the game.
+Vanilla JavaScript, three.js (loaded only when the scene is shown) and Canvas, Vite, Supabase (Auth + Postgres + RLS), Vercel.
+All sprites and textures are original and drawn in code, and all sounds are synthesized with the Web Audio API,
+so there are no image or audio assets in the game. Fonts come from Google Fonts.
 
 ## Architecture
 
 | Path | Role |
 |---|---|
-| `src/art.js` | Sprites and the pixel art world |
+| `src/stage/sprites.js`, `pix.js` | Characters, monsters and icons, painted pixel by pixel in code |
+| `src/stage/places.js`, `textures.js`, `mood.js` | The four places, their textures and the time of day |
+| `src/stage/engine.js`, `post.js`, `kit.js` | The 3D scene: camera, animations, particles and camera effects |
+| `src/stage/world.js` | What the game talks to; loads the 3D engine or draws the fallback |
 | `src/audio.js` | 8-bit sound effects |
 | `src/game.js` | Game rules and screens |
 | `src/rules.js` | The daily list, check-in locking, XP totals and mini versions, unit tested |

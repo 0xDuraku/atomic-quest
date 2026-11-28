@@ -1,5 +1,5 @@
 export default {
-  'app.description': 'Habit tracker bergaya RPG pixel art. Level up diri kamu 1% per hari.',
+  'app.description': 'Habit tracker bergaya RPG. Level up diri kamu 1% per hari.',
   'lang.label': 'Bahasa',
 
   'login.intro': 'Level up diri kamu 1% per hari. Habit tracker bergaya RPG: quest harian, monster kebiasaan buruk, trofi, dan review mingguan.',
@@ -12,9 +12,9 @@ export default {
   'login.failed': 'Login belum berhasil. Coba sekali lagi.',
   'login.openFailed': 'Nggak bisa membuka login Google. Cek koneksi, lalu coba lagi.',
   'login.crashed': 'Aplikasi gagal dimuat. Muat ulang halaman ini.',
-  'aria.camp': 'Karakter pixel art di perkemahan',
+  'aria.camp': 'Karakter piksel di desa pada malam hari',
   'aria.hero': 'Karakter kamu',
-  'aria.scene': 'Pemandangan pixel art dengan karakter kamu',
+  'aria.scene': 'Karakter kamu dan monster di tengah pemandangan',
   'aria.menu': 'Menu',
 
   'tab.quest': 'Quest', 'tab.card': 'Scorecard', 'tab.hero': 'Hero', 'tab.ach': 'Trofi', 'tab.log': 'Jurnal', 'tab.shop': 'Toko',
@@ -64,7 +64,7 @@ export default {
   'ach.p120.name': 'Efek Compounding', 'ach.p120.desc': 'Indeks 1% tembus 1,20×',
   'toast.achievement': 'Achievement kebuka: {names}',
 
-  'gear.3': 'Teman peri kecil ikut kamu.',
+  'gear.3': 'Roh cahaya kecil sekarang ikut kamu.',
   'gear.5': 'Jubah merah terpasang. Pindah ke Desa Konsisten.',
   'gear.10': 'Pedang kristal didapat. Pindah ke Hutan Kristal.',
   'gear.20': 'Mahkota didapat. Selamat datang di Benteng Langit.',
@@ -73,6 +73,7 @@ export default {
   'level.continue': 'Lanjut grinding',
 
   'toast.offline': 'Lagi offline. Perubahan disimpan dulu di perangkat ini.',
+  'toast.gfxLight': 'Grafis diganti ke mode ringan supaya game tetap lancar. Bisa diubah di pengaturan Hero.',
   'toast.cost': 'Konsekuensi kamu: {text}',
   'toast.slip': 'Tercatat. Yang penting jujur, besok balas.',
   'toast.reward': 'Hadiah kebuka: {text}',
@@ -126,7 +127,7 @@ export default {
   'hero.votes': ({ done, best }) => `${done} suara sudah masuk buat identitas ini. Rantai terbaik ${best} hari.`,
   'hero.attributes': 'Atribut', 'hero.perHabit': 'Suara per kebiasaan',
   'hero.look': 'Tampilan', 'hero.skin': 'Kulit', 'hero.hair': 'Rambut', 'hero.shirt': 'Baju', 'hero.color': '{part} warna {n}',
-  'hero.gearHelp': 'Lv 3 teman peri, Lv 5 jubah, Lv 10 pedang kristal, Lv 20 mahkota.',
+  'hero.gearHelp': 'Lv 3 roh cahaya, Lv 5 jubah, Lv 10 pedang kristal, Lv 20 mahkota.',
   'hero.contract': 'Kontrak & partner',
   'hero.noContract': 'Belum ada kontrak. Tulis janji, nama partner, dan konsekuensinya lewat Edit identitas.',
  
@@ -137,6 +138,7 @@ export default {
   'sync.loading': 'Menyambungkan ke cloud…',
   'set.sound': 'Suara', 'set.on': 'Nyala', 'set.off': 'Mati', 'set.volume': 'Volume',
   'set.vol1': 'Pelan', 'set.vol2': 'Sedang', 'set.vol3': 'Keras',
+  'set.graphics': 'Grafis', 'set.gfx.full': 'Penuh', 'set.gfx.light': 'Ringan',
   'set.export': 'Backup data', 'set.import': 'Pulihkan backup', 'set.guide': 'Cara main', 'set.reset': 'Hapus semua data',
 
   'ach.title': 'Trofi', 'ach.count': '{got} dari {total} kebuka', 'ach.unlocked': 'Kebuka',

@@ -1,7 +1,7 @@
 /** The Partner tab: player profile, requests, timeline and reactions. Server access is in social.js. */
 import { t } from './i18n.js';
 import { play } from './audio.js';
-import { drawHero } from './art.js';
+import { paintHero } from './stage/sprites.js';
 import { cleanName, isValidName, publication, sharedHabits } from './share.js';
 
 const EMOJI = { love: '❤️', break: '💔' };
@@ -149,7 +149,7 @@ export function createPartner({ social, ui, game }) {
   }
 
   /* ---------- screens ---------- */
-  const avatar = (id) => `<canvas class="face" width="26" height="30" data-player="${esc(id)}" aria-hidden="true"></canvas>`;
+  const avatar = (id) => `<canvas class="face" width="64" height="68" data-player="${esc(id)}" aria-hidden="true"></canvas>`;
   const nameOf = (id) => (id === myId ? t('partner.you') : people[id]?.name || t('partner.someone'));
   function person(id, actions) {
     const p = people[id] || {};
@@ -265,9 +265,7 @@ export function createPartner({ social, ui, game }) {
         const p = id === myId ? { look: game.core().look, level: game.level() } : people[id];
         const pick = (v) => (Number.isInteger(v) && v >= 0 && v < 12 ? v : 0);
         const look = { skin: pick(p?.look?.skin), hair: pick(p?.look?.hair), shirt: pick(p?.look?.shirt) };
-        const g = canvas.getContext('2d');
-        g.clearRect(0, 0, canvas.width, canvas.height);
-        drawHero(g, 3, 6, look, +p?.level || 1, 0, false, 0);
+        paintHero(canvas, look, +p?.level || 1);
       });
     },
   };

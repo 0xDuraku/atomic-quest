@@ -1,5 +1,7 @@
 /** Game rules, screens and input handling. All UI text comes from the dictionaries in ./lang/. */
-import { World, drawHero, foeSprite, iconCanvas, SKINS, HAIRS, SHIRTS, FOE_COLORS, PLACES } from './art.js';
+import { World } from './stage/world.js';
+import { SKINS, HAIRS, SHIRTS, FOE_TYPES, FOE_COLORS, iconCanvas, paintHero, paintFoe } from './stage/sprites.js';
+import { placeOf } from './stage/mood.js';
 import { t, locale, getLang, onLangChange, LANGS } from './i18n.js';
 import { configureAudio, unlockAudio, play, duration } from './audio.js';
 import {
@@ -9,7 +11,7 @@ import {
 import { createPartner } from './partner.js';
 
 /* ===== DATA ===== */
-const ATTR={vit:{c:'#ff6f83',i:'heart'},ilm:{c:'#6fcbff',i:'book'},fok:{c:'#ffc94d',i:'bolt'},jiw:{c:'#b690ff',i:'leaf'},kar:{c:'#62e28f',i:'sword'}};
+const ATTR={vit:{c:'#e2606a',i:'heart'},ilm:{c:'#69b7e8',i:'book'},fok:{c:'#e8b95a',i:'bolt'},jiw:{c:'#b99ae6',i:'leaf'},kar:{c:'#9fd68a',i:'sword'}};
 const DIFF={1:{xp:10},2:{xp:15},3:{xp:22}};
 const FOE_MAX=7;
 /* `text` lists the fields that are filled in from the dictionary, in the language used at onboarding */
@@ -167,7 +169,7 @@ const ACH=[
 /* ===== EFFECTS ===== */
 function floatText(text,color,where){
   const el=document.createElement('span');el.className='float';el.textContent=text;el.style.color=color;
-  el.style.left=((where==='foe'?World.foeX():World.heroX())+9)/World.cv.width*100+'%';el.style.top=42-$('#scene').querySelectorAll('.float').length%3*13+'%';
+  const at=World.spot(where==='foe'?'foe':'hero');el.style.left=at.x+'%';el.style.top=Math.max(14,at.y-$('#scene').querySelectorAll('.float').length%3*11)+'%';
   $('#scene').appendChild(el);setTimeout(()=>el.remove(),1500);
 }
 function toast(msg){const box=$('#toasts');while(box.children.length>1)box.firstChild.remove();const el=document.createElement('div');el.className='toast';el.textContent=msg;$('#toasts').appendChild(el);setTimeout(()=>el.remove(),3600);}
@@ -186,8 +188,10 @@ function afterChange(before,busy=0){
   render();
   if(levelUp){
     play('level',levelAt);
-    setTimeout(()=>{World.play('level');
-      openModal('level',`<div class="levelup" style="display:grid;gap:12px"><h2>${t('level.title')}</h2><p style="font:700 22px var(--fl)">Lv ${before.level} → ${R.level}</p><p>${t([3,5,10,20].includes(R.level)?`gear.${R.level}`:'level.default')}</p><button class="btn gold" data-act="close">${t('level.continue')}</button></div>`);},650);
+    /* the celebration waits if another window is open, so it never swallows a question */
+    const celebrate=()=>{if(modalKind&&modalKind!=='level'){setTimeout(celebrate,500);return;}World.play('level');
+      openModal('level',`<div class="levelup"><h2>${t('level.title')}</h2><p class="jump">Lv ${before.level} → ${R.level}</p><p>${t([3,5,10,20].includes(R.level)?`gear.${R.level}`:'level.default')}</p><button class="btn gold" data-act="close">${t('level.continue')}</button></div>`);};
+    setTimeout(celebrate,650);
   }
 }
 /* XP a check-in is worth, including the streak bonus of that habit */
@@ -219,10 +223,10 @@ function complete(id,mode,day){
   const h=recordable(id,mode,day);if(!h){play('error');render();return;}
   const before=R=compute(),xp=xpFor(h,mode,day);
   setLog(day,id,{s:mode,xp,v:ENTRY_VERSION});
-  const after=compute(),gained=after.xp-before.xp,gain=()=>{if(gained>0)floatText('+'+gained+' XP','#ffc94d');};
+  const after=compute(),gained=after.xp-before.xp,gain=()=>{if(gained>0)floatText('+'+gained+' XP','#ffe2a0');};
   const sound={full:'quest',mini:'mini',resist:'attack',slip:'hurt'}[mode];
   play(sound);let busy=duration(sound);
-  if(mode==='slip'){World.play('hurt');floatText('-12 HP','#ff6f83');toast(h.cost?t('toast.cost',{text:h.cost}):t('toast.slip'));}
+  if(mode==='slip'){World.focus=id;World.play('hurt');floatText('-12 HP','#ff8a92');toast(h.cost?t('toast.cost',{text:h.cost}):t('toast.slip'));}
   else if(mode==='resist'){World.focus=id;World.play('attack');setTimeout(()=>{floatText('-1 HP','#fff','foe');gain();},300);}
   else{World.play('train');gain();if(h.bundle)toast(t('toast.reward',{text:h.bundle}));}
   const killed=after.kills>before.kills;
@@ -262,13 +266,13 @@ function render(){
   R=compute();
   const c=S.core,hud=$('#hud');
   configureAudio(c.sound,c.volume);
-  $('#placeTag').textContent=t('place.'+PLACES.filter(p=>R.level>=p.min).pop().id);
-  const foe=currentFoe();$('#foeTag').hidden=!foe;if(foe)$('#foeTag').textContent=foe.name;
+  $('#placeTag').textContent=t('place.'+placeOf(R.level));
+  const foe=currentFoe();$('#foeTag').hidden=!foe;if(foe)$('#foeTag').innerHTML=`<b>${esc(foe.name)}</b><span class="pips" aria-hidden="true">${Array.from({length:foe.max},(_,i)=>`<i class="${i<foe.hp?'on':''}"></i>`).join('')}</span>`;
   const tools=$('#tools'),held=tools.contains(document.activeElement)?document.activeElement:null;
   hud.innerHTML=`<div class="who"><b>${esc(c.name||t('hud.noName'))}</b><span class="lv">LV ${R.level} ${t('title.'+R.title)}</span></div>
   <div class="barrow"><span>XP</span><div class="bar"><i style="width:${R.inLv/R.need*100}%"></i></div><span>${R.inLv}/${R.need}</span></div>
   <div class="barrow"><span>HP</span><div class="bar" style="--c:var(--bad)"><i style="width:${R.hp}%"></i></div><span>${R.hp}/100</span></div>
-  <div class="chips"><span style="color:#ff9d5c">${t('hud.streak',{n:R.streak})}</span><span style="color:var(--good)">1% ${num(R.power)}×</span><span style="color:var(--gold)">${R.gold} gold</span></div>`;
+  <div class="chips"><span class="streak">${t('hud.streak',{n:R.streak})}</span><span class="power">1% ${num(R.power)}×</span><span class="gold">${R.gold} gold</span></div>`;
   tools.innerHTML=soundToggle()+langSwitch();paintIcons(tools);
   if(held)tools.querySelector(held.dataset.lang?`[data-lang="${held.dataset.lang}"]`:'[data-act="sound"]')?.focus({preventScroll:true});
   [...$('#nav').children].forEach(b=>{if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
@@ -278,8 +282,11 @@ function currentFoe(){
   const bad=S.core.habits.filter(h=>h.k==='bad'&&activeOn(h,key()));if(!bad.length||!R)return null;
   const h=bad.find(x=>x.id===World.focus)||bad.find(x=>!entry(key(),x.id))||bad[0];
   const i=S.core.habits.filter(x=>x.k==='bad').indexOf(h),f=R.foes[h.id]||{hp:FOE_MAX,kills:0};
-  return{name:h.name,type:i+f.kills,color:FOE_COLORS[(i+f.kills)%FOE_COLORS.length],hp:f.hp,max:FOE_MAX};
+  const[type,color]=foeArt(i+f.kills);
+  return{id:h.id,name:h.name,type,color,hp:f.hp,max:FOE_MAX};
 }
+/* every defeat brings a different monster: body and colour step through their own lists */
+const foeArt=n=>[n%FOE_TYPES,n%FOE_COLORS.length];
 function renderView(){
   const v=$('#view');
   if(!booted){v.innerHTML=Cloud.status==='error'?`<div class="empty frame"><p>${t('load.failed')}</p>${btn('retry',t('btn.retry'),'gold')}${btn('logout',t('btn.logout'),'ghost')}</div>`:`<div class="empty frame">${t('load.busy')}</div>`;return;}
@@ -287,9 +294,9 @@ function renderView(){
   const hx=$('.heatwrap')?.scrollLeft;
   v.innerHTML=VIEWS[tab]();
   paintIcons(v);
-  v.querySelectorAll('canvas[data-foe]').forEach(cv=>{const[type,col]=cv.dataset.foe.split(',');cv.width=cv.height=18;const sp=foeSprite(+type,col);cv.getContext('2d').drawImage(sp,0,18-sp.height>>1);});
+  v.querySelectorAll('canvas[data-foe]').forEach(cv=>{const[type,color]=cv.dataset.foe.split(',');paintFoe(cv,+type,+color);});
   if(tab==='partner')partner.paint(v);
-  const av=$('#avatar');if(av){const g=av.getContext('2d');drawHero(g,10,8,S.core.look,R.level,0,false,0);}
+  const av=$('#avatar');if(av)paintHero(av,S.core.look,R.level);
   const hw=$('.heatwrap');if(hw)hw.scrollLeft=hx??hw.scrollWidth;
   if(keep){const el=document.getElementById(keep);el?.focus();if(caret!=null)el?.setSelectionRange?.(caret,caret);}
 }
@@ -329,7 +336,7 @@ function foeCard(h,day){
     :e?lockNote(day,'✕ '+t('foe.slip'),'bad')
     :superseded(h,dayLog(day))?lockNote(day,t('lock.renamed'),'')
     :`<div class="row">${btn('resist',t('foe.resist'),'gold',h.id)}${btn('slip',t('foe.slip'),'',h.id)}</div>`;
-  return`<article class="card frame ${e?(e.s==='slip'?'slip':'done'):''}"><div class="top"><canvas data-foe="${i+f.kills},${FOE_COLORS[(i+f.kills)%5]}"></canvas><div><h3>${esc(h.name)}</h3>
+  return`<article class="card frame ${e?(e.s==='slip'?'slip':'done'):''}"><div class="top"><canvas class="beast" data-foe="${foeArt(i+f.kills)}"></canvas><div><h3>${esc(h.name)}</h3>
   <div class="cue">${t('foe.status',{hp:f.hp,max:FOE_MAX,kills:f.kills})}${plan.length?'<br>'+t('foe.moves',{text:plan.map(esc).join('; ')}):''}${sharedCue(h)}${leavingCue(h,day)}</div></div>${cardTools(h)}</div>
   <div class="bar" style="--c:var(--bad)"><i style="width:${f.hp/FOE_MAX*100}%"></i></div>${lawChips(h)}
   ${actions}</article>`;
@@ -361,14 +368,14 @@ hero(){
   const setting=(label,control)=>`<div class="setting"><span>${label}</span>${control}</div>`;
   const volumes=[1,2,3].map(v=>btn('volume',t('set.vol'+v),'sm',String(v),`aria-pressed="${c.volume===v}"${c.sound?'':' disabled'}`)).join('');
   return`<div class="head"><h2>${t('hero.title')}</h2>${btn('profile',t('hero.editId'),'sm')}</div>
-  <div class="card frame"><canvas id="avatar" class="avatar" width="40" height="42"></canvas><h3 style="text-align:center">${esc(c.name||'Hero')} · ${t('title.'+R.title)}</h3>
+  <div class="card frame"><canvas id="avatar" class="avatar" width="64" height="68"></canvas><h3 style="text-align:center">${esc(c.name||'Hero')} · ${t('title.'+R.title)}</h3>
   <p style="text-align:center">${t('hero.iam',{identity:esc(c.identity||t('hero.defaultId'))})}</p><p class="sub" style="text-align:center">${t('hero.votes',{done:R.done,best:R.best})}</p>
   ${partner.active()?`<div class="row" style="justify-content:center"><b class="pid">${t('hero.playerId',{id:esc(partner.playerId())})}</b>${btn('p-copy',t('partner.copy'),'ghost sm')}</div>`:`<p class="sub" style="text-align:center">${t('hero.noId')}</p>`}</div>
   <div class="card frame"><h3>${t('hero.attributes')}</h3><div class="stats">${Object.entries(ATTR).map(([k,a])=>`<div class="stat"><span>${t('attr.'+k)}</span><div class="bar" style="--c:${a.c}"><i style="width:${R.attr[k]/max*100}%"></i></div><span>${R.attr[k]}</span></div>`).join('')}</div></div>
   ${votes.length?`<div class="card frame"><h3>${t('hero.perHabit')}</h3>${votes.map(h=>`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span style="min-width:0;overflow-wrap:anywhere">${esc(h.name)}</span><b style="font-family:var(--fl)">${R.votes[h.id]||0}</b></div>`).join('')}</div>`:''}
   <div class="card frame"><h3>${t('hero.look')}</h3>${sw('skin',SKINS)}${sw('hair',HAIRS)}${sw('shirt',SHIRTS)}<p class="sub">${t('hero.gearHelp')}</p></div>
   <div class="card frame"><h3>${t('hero.contract')}</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${c.contract?esc(c.contract):`<span class="sub">${t('hero.noContract')}</span>`}</p><div class="row">${btn('p-open',t('hero.openPartner'),'gold sm')}</div></div>
-  <div class="card frame"><h3>${t('hero.settings')}</h3>${setting(t('lang.label'),langSwitch())}${setting(t('set.sound'),`<div class="seg">${btn('sound',t(c.sound?'set.on':'set.off'),'sm','',`aria-pressed="${c.sound}"`)}</div>`)}${setting(t('set.volume'),`<div class="seg">${volumes}</div>`)}
+  <div class="card frame"><h3>${t('hero.settings')}</h3>${setting(t('lang.label'),langSwitch())}${setting(t('set.graphics'),`<div class="seg">${['full','light'].map(q=>btn('gfx',t('set.gfx.'+q),'sm',q,`aria-pressed="${World.lite()===(q==='light')}"`)).join('')}</div>`)}${setting(t('set.sound'),`<div class="seg">${btn('sound',t(c.sound?'set.on':'set.off'),'sm','',`aria-pressed="${c.sound}"`)}</div>`)}${setting(t('set.volume'),`<div class="seg">${volumes}</div>`)}
   <p class="sub">${t('sync.'+Cloud.status)}</p><div class="row">${btn('export',t('set.export'),'sm')}${btn('import',t('set.import'),'sm')}${btn('guide',t('set.guide'),'ghost sm')}${btn('reset',t('set.reset'),'ghost sm')}</div></div>
   <div class="card frame"><h3>${t('hero.account')}</h3><p style="overflow-wrap:anywhere">${esc(account.email)}</p><div class="row">${btn('logout',t('btn.logout'),'sm')}${btn('delAccount',t('hero.delAccount'),'ghost sm')}</div><p class="sub"><a href="/privacy.html" style="color:var(--xp)">${t('hero.privacy')}</a></p></div>`;
 },
@@ -388,10 +395,10 @@ log(){
     const path=a=>a.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join('');
     const avg=all.reduce((a,b)=>a+b.score,0)/all.length;
     chart=`<div class="card frame"><h3>${t('log.curve')}</h3><svg class="chart" viewBox="0 0 360 160" role="img" aria-label="${t('log.curveAria',{you:num(series[n].p),ideal:num(ideal[n])})}">
-    ${[lo,(lo+hi)/2,hi].map(v=>`<line x1="44" x2="350" y1="${Y(v)}" y2="${Y(v)}" stroke="#2f2a5e"/><text x="4" y="${Y(v)+3}">${num(v)}×</text>`).join('')}
-    <path d="${path(ideal)}" fill="none" stroke="#8f86d9" stroke-width="2" stroke-dasharray="4 4"/><path d="${path(series.map(s=>s.p))}" fill="none" stroke="#62e28f" stroke-width="3"/>
-    <rect x="${X(n)-4}" y="${Y(series[n].p)-4}" width="8" height="8" fill="#ffc94d"/><text x="44" y="154">${fmtDate(pts[0].d)}</text><text x="350" y="154" text-anchor="end">${fmtDate(pts[pts.length-1].d)}</text></svg>
-    <div class="row" style="font:11px var(--fl)"><span style="color:var(--good)">${t('log.you',{value:num(series[n].p)})}</span><span style="color:#b3acdb">${t('log.ideal',{value:num(ideal[n])})}</span></div>
+    ${[lo,(lo+hi)/2,hi].map(v=>`<line x1="44" x2="350" y1="${Y(v)}" y2="${Y(v)}" class="grid"/><text x="4" y="${Y(v)+3}">${num(v)}×</text>`).join('')}
+    <path d="${path(ideal)}" class="ideal"/><path d="${path(series.map(s=>s.p))}" class="you"/>
+    <rect x="${X(n)-4}" y="${Y(series[n].p)-4}" width="8" height="8" class="now"/><text x="44" y="154">${fmtDate(pts[0].d)}</text><text x="350" y="154" text-anchor="end">${fmtDate(pts[pts.length-1].d)}</text></svg>
+    <div class="row legend"><span style="color:var(--good)">${t('log.you',{value:num(series[n].p)})}</span><span style="color:var(--mute)">${t('log.ideal',{value:num(ideal[n])})}</span></div>
     <p class="sub">${t('log.projection',{value:num(Math.pow(1+.01*avg,365),1)})}</p></div>`;
   }
   const dow=(toDate(today).getDay()+6)%7,start=addDays(today,-dow-77);let cells='';
@@ -421,7 +428,7 @@ function weekStats(){let done=0,slip=0,won=0;for(let i=0;i<7;i++){const d=addDay
 let modalKind=null,lastFocus=null,confirmFn=null;
 function openModal(kind,html){if(!modalKind)lastFocus=document.activeElement;modalKind=kind;
   if(kind!=='level'&&kind!=='onboard')play('open');
-  $('#modalBox').innerHTML=`<div class="veil"><div class="modal frame" role="dialog" aria-modal="true">${html}</div></div>`;
+  $('#modalBox').innerHTML=`<div class="veil"><div class="modal frame ${kind}" role="dialog" aria-modal="true">${html}</div></div>`;
   $('#modalBox').querySelector('input:not([type=hidden]):not([type=checkbox]),button:not([data-lang])')?.focus({preventScroll:true});}
 function closeModal(){modalKind=null;confirmFn=null;$('#modalBox').innerHTML='';lastFocus?.isConnected&&lastFocus.focus();}
 function ask(text,yes,fn,note=''){openModal('confirm',`<p style="overflow-wrap:anywhere">${esc(text)}</p>${note?`<p class="sub">${esc(note)}</p>`:''}<div class="row">${btn('yes',yes,'gold')}${btn('close',t('btn.cancel'),'ghost')}</div>`);confirmFn=fn;}
@@ -500,7 +507,7 @@ function applyBackup(text){
   }catch(e){play('error');toast(t('import.bad'));}
 }
 /* ===== EVENTS ===== */
-function openTab(id){tab=id;play('cursor');if(tab==='partner')partner.refresh();render();if(innerWidth<900)scrollTo(0,0);}
+function openTab(id){tab=id;play('cursor');if(tab==='partner')partner.refresh();render();scrollTo(0,0);}
 const hasHistory=id=>Object.keys(allDays()).some(d=>entry(d,id));
 const changeContext=id=>({id:uid(),today:key(),start:startDay(),hasHistory:!!id&&hasHistory(id)});
 /* once partners are on, the hero name is the unique player name and the server decides whether it is free */
@@ -539,6 +546,7 @@ document.addEventListener('click',ev=>{
   else if(a==='look'){const[p,i]=id.split(':');c.look[p]=+i;touchCore();play('cursor');renderView();}
   else if(a==='sound'){c.sound=!c.sound;touchCore();render();play('confirm');}
   else if(a==='volume'){c.volume=+id;touchCore();render();play('confirm');}
+  else if(a==='gfx'){World.setQuality(id);play('confirm');renderView();}
   else if(a==='guide')guide();
   else if(a==='export')exportData();
   else if(a==='import')importData();
@@ -606,6 +614,9 @@ export function startGame(opts){
   addEventListener('pointerdown',unlockAudio);addEventListener('keydown',unlockAudio);
   loadLocal();
   World.info=()=>({level:R?R.level:1,streak:R?R.streak:0,look:S.core.look,foe:currentFoe()});
+  /* on wide screens the menu floats over the right side of the scene */
+  World.cover=()=>innerWidth>=900?$('.right').offsetWidth:0;
+  World.onSlow=()=>{toast(t('toast.gfxLight'));if(tab==='hero')renderView();};
   R=compute();World.init($('#world'));
   Cloud=opts.createSync({getState:()=>S,normalize,onChange:onCloudData,onStatus:onCloudStatus});
   render();
