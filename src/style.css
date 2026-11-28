@@ -247,6 +247,9 @@ body:has(.timer) .toasts{top:calc(12px + env(safe-area-inset-top,0px));bottom:au
 .login .btn.gold{min-height:48px;font-size:18px}
 .warn{background:var(--well);border:1px solid var(--line-soft);color:var(--gold-hi);padding:9px 12px;font-size:14.5px}
 .legal{font-size:13.5px;color:var(--mute)}
+.credit{font-size:15.5px;text-wrap:pretty}
+.login .credit{border-top:1px solid var(--line-soft);padding-top:12px;text-wrap:balance}
+.credit a{color:var(--gold-hi);font-weight:700;white-space:nowrap}
 @media(min-width:900px){
   .login{padding:0}
   .login .scene{position:fixed;inset:0;height:auto;border:0}

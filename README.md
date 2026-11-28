@@ -5,6 +5,8 @@ Inspired by the book *Atomic Habits* by James Clear. This project is not affilia
 
 **Live:** https://atomic-quest.vercel.app
 
+Built by **Duraku** out of a personal struggle to become better. Follow [@0xDuraku on X](https://x.com/0xDuraku).
+
 ![Game screenshot](docs/screenshot.jpg)
 
 ## Features

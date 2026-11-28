@@ -10,6 +10,7 @@ export default {
   'login.agree': 'Free. By signing in you accept the',
   'login.privacy': 'privacy policy',
   'login.credit': 'Inspired by the book Atomic Habits by James Clear. Not affiliated with the author or publisher.',
+  'credit.title': 'About this game', 'credit.story': 'Built by Duraku out of a personal struggle to become better.', 'credit.follow': 'Follow @0xDuraku on X',
   'login.noServer': 'The server is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY, then redeploy.',
   'login.failed': 'Sign-in did not work. Please try again.',
   'login.openFailed': 'Could not open Google sign-in. Check your connection and try again.',

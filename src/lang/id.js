@@ -8,6 +8,7 @@ export default {
   'login.agree': 'Gratis. Dengan masuk, kamu setuju dengan',
   'login.privacy': 'kebijakan privasi',
   'login.credit': 'Terinspirasi dari buku Atomic Habits karya James Clear. Tidak berafiliasi dengan penulis atau penerbitnya.',
+  'credit.title': 'Tentang game ini', 'credit.story': 'Dikembangkan oleh Duraku, berawal dari keresahan pribadi untuk bisa menjadi lebih baik.', 'credit.follow': 'Ikuti @0xDuraku di X',
   'login.noServer': 'Server belum disetel. Isi VITE_SUPABASE_URL dan VITE_SUPABASE_PUBLISHABLE_KEY, lalu deploy ulang.',
   'login.failed': 'Login belum berhasil. Coba sekali lagi.',
   'login.openFailed': 'Nggak bisa membuka login Google. Cek koneksi, lalu coba lagi.',
