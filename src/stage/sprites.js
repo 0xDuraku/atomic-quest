@@ -163,5 +163,5 @@ function stamp(canvas, source) {
   canvas.getContext('2d').drawImage(source, 0, 0);
 }
 export const iconCanvas = (canvas, name) => stamp(canvas, iconSprite(name));
-export const paintHero = (canvas, look) => stamp(canvas, heroCanvas(look));
+export const paintHero = (canvas, look, pose = '') => stamp(canvas, heroCanvas(look, 0, pose));
 export const paintFoe = (canvas, type, color) => stamp(canvas, foeCanvas(type, color));

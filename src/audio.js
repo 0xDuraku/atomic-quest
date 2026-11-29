@@ -30,9 +30,24 @@ export const SOUNDS = {
   /* battle: the hit lands when the hero reaches the monster */
   attack: [noise(0, 0.17, 0.22, 'bandpass', 900, 5200), noise(0.27, 0.13, 0.4, 'lowpass', 1800, 200), tone('pulse50', 55, 0.27, 0.15, 0.2, 31)],
   /* a bow creaks, twangs and thuds; a spell gathers and bursts (timed to ATTACKS in items.js) */
-  bow: [noise(0.04, 0.36, 0.07, 'bandpass', 500, 1600), tone('triangle', 57, 0.45, 0.14, 0.34, 40), noise(0.47, 0.24, 0.2, 'bandpass', 4200, 900), noise(0.72, 0.13, 0.4, 'lowpass', 1600, 200), tone('pulse50', 52, 0.72, 0.15, 0.18, 31)],
+  /* the bow draws power, snaps, and the volley lands */
+  bow: [
+    noise(0.04, 0.44, 0.07, 'bandpass', 500, 1600), ...run('pulse12', [74, 78, 81, 86, 90], 0.08, 0.09, 0.07, 0.08),
+    tone('triangle', 57, 0.52, 0.14, 0.36, 38), noise(0.53, 0.2, 0.24, 'bandpass', 5200, 900), tone('pulse25', 93, 0.53, 0.18, 0.08, 69),
+    noise(0.72, 0.2, 0.42, 'lowpass', 2200, 160), tone('pulse50', 52, 0.72, 0.18, 0.2, 28), tone('pulse12', 98, 0.73, 0.14, 0.07),
+    noise(0.86, 0.08, 0.2, 'lowpass', 1800, 300), noise(0.98, 0.08, 0.14, 'lowpass', 1800, 300),
+  ],
   magic: [...run('pulse12', [69, 73, 76, 81, 85, 88], 0.09, 0.14, 0.11), tone('triangle', 45, 0, 0.58, 0.22, 57), noise(0.58, 0.28, 0.12, 'highpass', 1500, 7000), noise(0.86, 0.42, 0.34, 'lowpass', 3200, 150), tone('pulse25', 86, 0.86, 0.45, 0.13, 55), tone('triangle', 41, 0.86, 0.35, 0.28, 29)],
   defeat: [noise(0, 0.34, 0.3, 'lowpass', 2600, 120), tone('pulse50', 67, 0, 0.34, 0.16, 36), ...run('pulse25', [74, 78, 81, 86], 0.085, 0.16, 0.15, 0.4), tone('triangle', 50, 0.4, 0.46, 0.28)],
+  /* attribute effects: a critical hit, a weapon skill, and the shield holding */
+  crit: [noise(0, 0.16, 0.34, 'highpass', 2500, 6500), tone('pulse50', 79, 0, 0.1, 0.2, 55), ...run('pulse25', [91, 96, 103], 0.05, 0.12, 0.14, 0.07), tone('triangle', 38, 0, 0.24, 0.34, 26)],
+  skill: [
+    ...run('pulse12', [64, 69, 73, 76, 81, 85], 0.05, 0.1, 0.12), noise(0.05, 0.3, 0.1, 'bandpass', 600, 5000),
+    noise(0.38, 0.45, 0.4, 'lowpass', 3000, 110), tone('triangle', 40, 0.38, 0.5, 0.36, 26), tone('pulse50', 57, 0.38, 0.3, 0.16, 33),
+    noise(0.6, 0.12, 0.2, 'lowpass', 2000, 300), noise(0.76, 0.2, 0.18, 'lowpass', 1600, 200),
+  ],
+  guard: [tone('pulse25', 88, 0, 0.3, 0.16), tone('pulse12', 95, 0.01, 0.4, 0.09), noise(0, 0.07, 0.3, 'highpass', 4000, 7000), tone('triangle', 52, 0, 0.2, 0.3, 45), ...run('pulse25', [76, 83, 88], 0.08, 0.14, 0.11, 0.24)],
+
   hurt: [tone('sawtooth', 57, 0, 0.26, 0.18, 33), noise(0, 0.11, 0.28, 'lowpass', 1400, 300), tone('pulse50', 40, 0.14, 0.2, 0.12, 33)],
 
   /* rewards */

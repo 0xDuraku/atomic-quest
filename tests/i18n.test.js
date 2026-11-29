@@ -5,7 +5,7 @@ import { DICTS, LANGS, pickLang, setLang, t } from '../src/i18n.js';
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const placeholders = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
-const sample = { n: 2, done: 1, best: 2, slip: 3, won: 4, hp: 5, max: 7, kills: 1, from: 'a', to: 'b', name: 'c', identity: 'd', level: 2, streak: 3, power: '1,02' };
+const sample = { n: 2, done: 1, best: 2, slip: 3, won: 4, hp: 5, max: 7, kills: 1, from: 'a', to: 'b', name: 'c', identity: 'd', level: 2, streak: 3, power: '1,02', skill: 'e' };
 
 test('both languages define exactly the same keys', () => {
   assert.deepEqual(Object.keys(DICTS.id).sort(), Object.keys(DICTS.en).sort());

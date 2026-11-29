@@ -8,6 +8,7 @@ import {
   ENTRY_VERSION, MINI_TYPES, activeOn, addHabit, canRecord, dayMaximum, dayReward, diffOn, editHabit, effectiveDay,
   entryXp, hasMini, miniFields, miniText, recordedElsewhere, removeHabit, rootOf, startOf,
 } from './rules.js';
+import { ATTR_KEYS, RANKS, auraOf, checkInExtras, health, nextUpgrade, perksOf, rankOf, rankProgress, shieldsUsed, strike, goldBonus } from './attrs.js';
 import { ATTACKS, GENDERS, ITEMS, SLOTS, WEAPONS, bestLook, canWear, itemsIn, keyOf, normalizeLook, statsOf, unlisted, unlocked } from './items.js';
 import { createPartner } from './partner.js';
 
@@ -15,6 +16,8 @@ import { createPartner } from './partner.js';
 const ATTR={vit:{c:'#e2606a',i:'heart'},ilm:{c:'#69b7e8',i:'book'},fok:{c:'#e8b95a',i:'bolt'},jiw:{c:'#b99ae6',i:'leaf'},kar:{c:'#9fd68a',i:'sword'}};
 const DIFF={1:{xp:10},2:{xp:15},3:{xp:22}};
 const FOE_MAX=7;
+/* the "as made" swatch comes first, then blue, then the rest */
+const SHIRT_ORDER=[0,6,1,2,3,4,5];
 /* `text` lists the fields that are filled in from the dictionary, in the language used at onboarding */
 const STARTERS=[
  {id:'water',k:'good',attr:'vit',diff:1,text:['name','stack','miniUnit'],mini:{miniType:'qty',miniQty:3},on:true},
@@ -114,9 +117,9 @@ function dayScore(d){
 }
 const entriesOf=log=>{const ids=new Set(S.core.habits.map(h=>h.id));return Object.entries(log).filter(([id,e])=>ids.has(id)&&e).map(([,e])=>e);};
 /* what a day has earned so far, and the most its list can be worth */
-function dayTotals(d){
+function dayTotals(d,percent){
   const log=dayLog(d),got=dayReward(entriesOf(log));
-  const max=dayMaximum(S.core.habits,log,d,h=>xpFor(h,h.k==='bad'?'resist':'full',d));
+  const max=dayMaximum(S.core.habits,log,d,h=>xpFor(h,h.k==='bad'?'resist':'full',d),coins=>goldBonus(coins,percent));
   return{xp:got.xp,gold:got.gold,maxXp:Math.max(max.xp,got.xp),maxGold:Math.max(max.gold,got.gold)};
 }
 function compute(){
@@ -134,7 +137,7 @@ function compute(){
       const h=byId[id];if(!h||!e)continue;const xp=entryXp(e);
       if(isDone(e)){r.done++;r.votes[id]=(r.votes[id]||0)+1;r.attr[h.attr]+=xp;if(e.s==='mini')r.mini++;}
       const f=r.foes[id];
-      if(f){if(e.s==='resist'){f.hp--;if(f.hp<=0){f.kills++;r.kills++;f.hp=FOE_MAX;}}else if(e.s==='slip')f.hp=Math.min(FOE_MAX,f.hp+2);}
+      if(f){const hit=strike(f.hp,e,FOE_MAX);f.hp=hit.hp;if(hit.killed){f.kills++;r.kills++;}}
     }
     const reward=dayReward(entriesOf(days[d]));r.xp+=reward.xp;r.gold+=reward.gold;
   }
@@ -142,8 +145,10 @@ function compute(){
   let lv=1,rest=r.xp;while(rest>=need(lv)){rest-=need(lv);lv++;}
   r.level=lv;r.inLv=rest;r.need=need(lv);
   r.power=power;const st=chain(dayWon);r.streak=st.cur;r.best=st.best;r.comeback=st.comeback;
-  let slips=0;for(let i=0;i<7;i++)slips+=Object.values(dayLog(addDays(today,-i))).filter(e=>e.s==='slip').length;
-  r.hp=Math.max(10,100-slips*12);
+  let slips=0;for(let i=0;i<7;i++)slips+=Object.values(dayLog(addDays(today,-i))).filter(e=>e.s==='slip'&&!e.sh).length;
+  r.perks=perksOf(r.attr);r.aura=auraOf(r.attr);
+  Object.assign(r,health(r.perks.maxHp,slips));
+  r.shields=Math.max(0,r.perks.shields-shieldsUsed(dayLog,today));
   const top=Object.entries(r.attr).sort((a,b)=>b[1]-a[1])[0];r.title=top[1]?top[0]:'none';
   return r;
 }
@@ -173,10 +178,15 @@ const ACH=[
  ['p120','leaf',r=>Math.floor(r.power*100),120]];
 
 /* ===== EFFECTS ===== */
-function floatText(text,color,where){
-  const el=document.createElement('span');el.className='float';el.textContent=text;el.style.color=color;
+function floatText(text,color,where,cls=''){
+  const el=document.createElement('span');el.className=('float '+cls).trim();el.textContent=text;el.style.color=color;
   const at=World.spot(where==='foe'?'foe':'hero');el.style.left=at.x+'%';el.style.top=Math.max(14,at.y-$('#scene').querySelectorAll('.float').length%3*11)+'%';
   $('#scene').appendChild(el);setTimeout(()=>el.remove(),1500);
+}
+/* the name of a skill or of the shield, shown large across the scene */
+function banner(text,cls,delay=0){
+  setTimeout(()=>{const el=document.createElement('div');el.className='banner '+cls;el.textContent=text;
+    $('#scene').querySelector('.banner.'+cls)?.remove();$('#scene').appendChild(el);setTimeout(()=>el.remove(),1500);},delay*1000);
 }
 function toast(msg){const box=$('#toasts');while(box.children.length>1)box.firstChild.remove();const el=document.createElement('div');el.className='toast';el.textContent=msg;$('#toasts').appendChild(el);setTimeout(()=>el.remove(),3600);}
 
@@ -208,6 +218,7 @@ function celebrate(){
 function afterChange(before,busy=0){
   R=compute();
   const fresh=ACH.filter(a=>a[2](R)>=a[3]&&!S.core.seen.includes(a[0]));
+  const ranked=before?ATTR_KEYS.filter(k=>rankOf(R.attr[k])>rankOf(before.attr[k])):[];
   const levelUp=!!before&&R.level>before.level,levelAt=Math.max(.65,busy+.05);
   /* players who have not made their character yet get their items when they do */
   const items=S.core.look.g?claimItems():[];
@@ -216,6 +227,7 @@ function afterChange(before,busy=0){
   if(fresh.length)setTimeout(()=>toast(t('toast.achievement',{names:fresh.map(a=>t(`ach.${a[0]}.name`)).join(', ')})),500);
   if(fresh.length||items.length)play('trophy',levelUp?levelAt+duration('level')+.1:Math.max(.5,busy+.08));
   render();
+  ranked.forEach(k=>toast(t('toast.rank',{attr:t('attr.'+k),rank:RANKS[rankOf(R.attr[k])],perk:perkText(k,R.perks[PERK_OF[k]])})));
   if(levelUp)play('level',levelAt);
   if(levelUp||items.length){
     reward||={from:null,items:[]};
@@ -235,11 +247,13 @@ function xpFor(h,mode,day){
 const recordable=(id,mode,day)=>{const h=S.core.habits.find(x=>x.id===id);return h&&canRecord(S.core.habits,dayLog(day),h,mode,day)?h:null;};
 const seenByPartners=h=>partner.active()&&!!h.share;
 const sharedNote=h=>seenByPartners(h)?' '+t('ask.shared'):'';
+/* the effect a check-in would get right now */
+const shieldReady=day=>shieldsUsed(dayLog,day)<R.perks.shields;
 /* check-ins are final, so each one is confirmed first */
 function askRecord(id,mode){
   const day=viewDay(),h=recordable(id,mode,day);if(!h)return;
   const change=mode==='slip'&&entry(day,id)?.s==='resist';
-  const note=t(change?'ask.changeNote':mode==='resist'?'ask.resistNote':'ask.final')+sharedNote(h);
+  const note=t(change?'ask.changeNote':mode==='resist'?'ask.resistNote':'ask.final')+(mode==='slip'&&shieldReady(day)?' '+t('ask.shield'):'')+sharedNote(h);
   ask(t(`ask.${mode}`,{name:h.name,xp:xpFor(h,mode,day)}),t('ask.yes'),()=>complete(id,mode,day),note);
 }
 function askMini(id){
@@ -253,13 +267,22 @@ function complete(id,mode,day){
   if(timer?.id===id)stopTimer();
   const h=recordable(id,mode,day);if(!h){play('error');render();return;}
   const before=R=compute(),xp=xpFor(h,mode,day);
-  setLog(day,id,{s:mode,xp,v:ENTRY_VERSION});
+  /* critical hit, shield and bonus gold are decided now and written on the entry */
+  const extra=checkInExtras(mode,xp,before.perks,{used:shieldsUsed(dayLog,day)});
+  setLog(day,id,{s:mode,xp,v:ENTRY_VERSION,...extra});
   const after=compute(),gained=after.xp-before.xp,gain=()=>{if(gained>0)floatText('+'+gained+' XP','#ffe2a0');};
-  const weapon=ATTACKS[normalizeLook(S.core.look).w];
-  const sound=mode==='resist'?weapon.sound:{full:'quest',mini:'mini',slip:'hurt'}[mode];
+  const look=normalizeLook(S.core.look),weapon=ATTACKS[look.w];
+  const sound=mode==='resist'?weapon.sound:extra.sh?'guard':{full:'quest',mini:'mini',slip:'hurt'}[mode];
   play(sound);let busy=duration(sound);
-  if(mode==='slip'){World.focus=id;World.play('hurt');floatText('-12 HP','#ff8a92');toast(h.cost?t('toast.cost',{text:h.cost}):t('toast.slip'));}
-  else if(mode==='resist'){World.focus=id;World.play('attack');setTimeout(()=>{floatText('-1 HP','#fff','foe');gain();},weapon.hit*1000-120);}
+  if(extra.sh){World.focus=id;World.play('guard');banner(t('fx.shield'),'shield',.4);toast(t('toast.shield'));}
+  else if(mode==='slip'){World.focus=id;World.play('hurt');if(before.hp>after.hp)floatText(`-${before.hp-after.hp} HP`,'#ff8a92');toast(h.cost?t('toast.cost',{text:h.cost}):t('toast.slip'));}
+  else if(mode==='resist'){
+    const skill=before.perks.skill,crit=!!extra.c;
+    World.focus=id;World.play('attack',{skill,crit});
+    setTimeout(()=>{floatText(crit?t('fx.crit')+'\n-2 HP':'-1 HP',crit?'#ffd25e':'#fff','foe',crit?'crit':'');gain();},weapon.hit*1000-120);
+    if(crit){play('crit',weapon.hit);busy=Math.max(busy,weapon.hit+duration('crit'));}
+    if(skill){play('skill',weapon.skillAt);banner(t(`skill.${look.w}.${skill}`),'skill',weapon.skillAt);busy=Math.max(busy,weapon.skillAt+duration('skill'));}
+  }
   else{World.play('train');gain();if(h.bundle)toast(t('toast.reward',{text:h.bundle}));}
   const killed=after.kills>before.kills;
   if(killed){play('defeat',busy+.05);busy+=.05+duration('defeat');}
@@ -303,8 +326,8 @@ function render(){
   const tools=$('#tools'),held=tools.contains(document.activeElement)?document.activeElement:null;
   hud.innerHTML=`<div class="who"><b>${esc(c.name||t('hud.noName'))}</b><span class="lv">LV ${R.level} ${t('title.'+R.title)}</span></div>
   <div class="barrow"><span>XP</span><div class="bar"><i style="width:${R.inLv/R.need*100}%"></i></div><span>${R.inLv}/${R.need}</span></div>
-  <div class="barrow"><span>HP</span><div class="bar" style="--c:var(--bad)"><i style="width:${R.hp}%"></i></div><span>${R.hp}/100</span></div>
-  <div class="chips"><span class="streak">${t('hud.streak',{n:R.streak})}</span><span class="power">1% ${num(R.power)}×</span><span class="gold">${R.gold} gold</span></div>`;
+  <div class="barrow"><span>HP</span><div class="bar" style="--c:var(--bad)"><i style="width:${R.hp/R.perks.maxHp*100}%"></i></div><span>${R.hp}/${R.perks.maxHp}</span></div>
+  <div class="chips">${R.tired?`<span class="tired">${t('hud.tired')}</span>`:''}${R.perks.shields?`<span class="guard">${t('hud.shield',{n:R.shields,max:R.perks.shields})}</span>`:''}<span class="streak">${t('hud.streak',{n:R.streak})}</span><span class="power">1% ${num(R.power)}×</span><span class="gold">${R.gold} gold</span></div>`;
   tools.innerHTML=soundToggle()+langSwitch();paintIcons(tools);
   if(held)tools.querySelector(held.dataset.lang?`[data-lang="${held.dataset.lang}"]`:'[data-act="sound"]')?.focus({preventScroll:true});
   [...$('#nav').children].forEach(b=>{if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
@@ -328,7 +351,7 @@ function renderView(){
   paintIcons(v);
   v.querySelectorAll('canvas[data-foe]').forEach(cv=>{const[type,color]=cv.dataset.foe.split(',');paintFoe(cv,+type,+color);});
   if(tab==='partner')partner.paint(v);
-  const av=$('#avatar');if(av)paintHero(av,S.core.look);
+  const av=$('#avatar');if(av)paintHero(av,S.core.look,R.tired?'tired':'');
   paintLooks(v);
   const hw=$('.heatwrap');if(hw)hw.scrollLeft=hx??hw.scrollWidth;
   if(keep){const el=document.getElementById(keep);el?.focus();if(caret!=null)el?.setSelectionRange?.(caret,caret);}
@@ -366,10 +389,10 @@ function foeCard(h,day){
   const e=entry(day,h.id),f=R.foes[h.id],i=S.core.habits.filter(x=>x.k==='bad').indexOf(h);
   const plan=[h.inv,h.unattr,h.hard].filter(Boolean);
   const actions=e?.s==='resist'?lockNote(day,'✓ '+t('foe.resisted',{xp:+e.xp}),'good','lock.resist')+`<div class="row">${btn('slip',t('foe.slipAfter'),'ghost sm',h.id)}</div>`
-    :e?lockNote(day,'✕ '+t('foe.slip'),'bad')
+    :e?(e.sh?lockNote(day,'⛨ '+t('foe.shielded'),'shield'):lockNote(day,'✕ '+t('foe.slip'),'bad'))
     :superseded(h,dayLog(day))?lockNote(day,t('lock.renamed'),'')
     :`<div class="row">${btn('resist',t('foe.resist'),'gold',h.id)}${btn('slip',t('foe.slip'),'',h.id)}</div>`;
-  return`<article class="card frame ${e?(e.s==='slip'?'slip':'done'):''}"><div class="top"><canvas class="beast" data-foe="${foeArt(i+f.kills)}"></canvas><div><h3>${esc(h.name)}</h3>
+  return`<article class="card frame ${e?(e.s==='slip'?(e.sh?'':'slip'):'done'):''}"><div class="top"><canvas class="beast" data-foe="${foeArt(i+f.kills)}"></canvas><div><h3>${esc(h.name)}</h3>
   <div class="cue">${t('foe.status',{hp:f.hp,max:FOE_MAX,kills:f.kills})}${plan.length?'<br>'+t('foe.moves',{text:plan.map(esc).join('; ')}):''}${sharedCue(h)}${leavingCue(h,day)}</div></div>${cardTools(h)}</div>
   <div class="bar" style="--c:var(--bad)"><i style="width:${f.hp/FOE_MAX*100}%"></i></div>${lawChips(h)}
   ${actions}</article>`;
@@ -382,23 +405,43 @@ function paintLooks(root,base=normalizeLook(S.core.look)){
   root.querySelectorAll('canvas[data-wear]').forEach(cv=>{const{slot,value}=partOf(cv.dataset.wear);paintHero(cv,{...base,[slot]:value});});
 }
 const preview=(slot,id)=>`<canvas data-wear="${keyOf(slot,id)}" width="64" height="68" aria-hidden="true"></canvas><b>${partName(slot,id)}</b>`;
-function itemTile(slot,id){
+function itemTile(slot,id,dom=''){
   const on=normalizeLook(S.core.look)[slot]===(slot==='t'?+id:id),open=slot==='g'||slot==='w'||canWear(owned(),slot,id);
   const item=open?null:ITEMS.find(i=>i.key===keyOf(slot,id)),have=item&&Math.min(statsOf(R,S.core)[item.stat],item.goal);
-  return`<button type="button" class="item${open?'':' locked'}" data-act="wear" data-id="${keyOf(slot,id)}" aria-pressed="${on}"${open?'':' disabled'}>${preview(slot,id)}${item?`<small>${t('req.'+item.stat,{n:item.goal})}</small><small class="count">${have}/${item.goal}</small>`:''}</button>`;
+  return`<button type="button"${dom?` id="${dom}"`:''} class="item${open?'':' locked'}" data-act="wear" data-id="${keyOf(slot,id)}" aria-pressed="${on}"${open?'':' disabled'}>${preview(slot,id)}${item?`<small>${t('req.'+item.stat,{n:item.goal})}</small><small class="count">${have}/${item.goal}</small>`:''}</button>`;
 }
 const shelf=(slot,tiles)=>`<div class="shelf" role="group" aria-label="${t('slot.'+slot)}"><span>${t('slot.'+slot)}</span><div class="items">${tiles}</div></div>`;
-const choicesIn=slot=>(slot==='b'||slot==='h'?['']:[]).concat(itemsIn(slot).map(i=>i.id));
+const choicesIn=slot=>slot==='w'?WEAPONS:(slot==='b'||slot==='h'?['']:[]).concat(itemsIn(slot).map(i=>i.id));
+/* the inventory shows one kind of item at a time */
+const INV_TABS=['w',...SLOTS];
+let invSlot='w';
 function inventory(){
   const have=owned(),got=ITEMS.filter(i=>have.has(i.key)).length;
+  const tab=slot=>`<button type="button" role="tab" id="inv_${slot}" data-act="inv" data-id="${slot}" aria-controls="invPanel" aria-selected="${slot===invSlot}" tabindex="${slot===invSlot?0:-1}">${t('slot.'+slot)}</button>`;
   return`<div class="card frame"><div class="head"><h3>${t('hero.inventory')}</h3><span class="sub">${t('item.count',{got,total:ITEMS.length})}</span></div>
-  ${shelf('w',WEAPONS.map(id=>itemTile('w',id)).join(''))}${SLOTS.map(slot=>shelf(slot,choicesIn(slot).map(id=>itemTile(slot,id)).join(''))).join('')}
+  <div class="invtabs" role="tablist" aria-label="${t('hero.inventory')}">${INV_TABS.map(tab).join('')}</div>
+  <div class="items" id="invPanel" role="tabpanel" aria-labelledby="inv_${invSlot}">${choicesIn(invSlot).map(id=>itemTile(invSlot,id,`it_${invSlot}_${id||'none'}`)).join('')}</div>
   <p class="sub">${t('item.help')}</p></div>`;
+}
+function openInventory(slot){invSlot=slot;play('cursor');renderView();}
+/* which effect each attribute drives, and its description with the value filled in */
+const PERK_OF={vit:'maxHp',ilm:'skill',fok:'crit',jiw:'shields',kar:'gold'};
+function perkText(k,value){
+  const skill=k==='ilm'&&value?t(`skill.${normalizeLook(S.core.look).w}.${value}`):'';
+  return t('perk.'+k,{n:value,skill});
+}
+function attributes(){
+  const row=k=>{const xp=R.attr[k],rank=RANKS[rankOf(xp)],next=nextUpgrade(k,xp),aura=R.aura?.key===k;
+    return`<div class="attr" style="--c:${ATTR[k].c}"><b class="rank${aura?' aura':''}" title="${t('attr.rank',{rank})}" aria-label="${t('attr.rank',{rank})}">${rank}</b>
+    <div><div class="attr-head"><span>${t('attr.'+k)}${aura?` <em>✦ ${t('attr.aura')}</em>`:''}</span><small>${xp} XP</small></div>
+    <div class="bar"><i style="width:${rankProgress(xp)*100}%"></i></div><p class="perk">${perkText(k,R.perks[PERK_OF[k]])}</p>
+    <p class="next">${next?t('attr.next',{rank:RANKS[next.rank],left:next.left,perk:perkText(k,next.value)}):t('attr.max')}</p></div></div>`;};
+  return`<div class="card frame"><h3>${t('hero.attributes')}</h3><p class="sub">${t('attr.help')}</p>${ATTR_KEYS.map(row).join('')}</div>`;
 }
 const VIEWS={
 quest(){
   const day=viewDay(),good=S.core.habits.filter(h=>h.k==='good'&&activeOn(h,day)),bad=S.core.habits.filter(h=>h.k==='bad'&&activeOn(h,day));
-  const soon=dayOffset?[]:live().filter(h=>h.k!=='neutral'&&startOf(h)>day),total=dayTotals(day);
+  const soon=dayOffset?[]:live().filter(h=>h.k!=='neutral'&&startOf(h)>day),total=dayTotals(day,R.perks.gold);
   const counted=good.filter(h=>!superseded(h,dayLog(day))),n=counted.filter(h=>isDone(entry(day,h.id))).length,s=dayScore(day).score;
   return`<div class="head"><div><h2>${t(dayOffset?'view.yesterday':'view.today')}</h2><p class="sub">${t('view.progress',{date:fmtDate(day),done:n,total:counted.length,score:(s>=0?'+':'')+num(s)})}<br>${t('view.xpToday',{xp:total.xp,max:total.maxXp,gold:total.gold,maxGold:total.maxGold})}</p></div>
   <div class="seg">${btn('day',t('day.today'),'sm','0',`aria-pressed="${!dayOffset}"`)}${btn('day',t('day.yesterday'),'sm','1',`aria-pressed="${!!dayOffset}"`)}</div></div>
@@ -416,18 +459,20 @@ card(){
   <p class="sub">${t('card.help')}</p>`;
 },
 hero(){
-  const c=S.core,max=Math.max(60,...Object.values(R.attr));
-  const sw=(part,list)=>{const label=t('hero.'+part);return`<div class="swatches"><span>${label}</span>${list.map((col,i)=>`<button type="button" class="sw" style="background:${col}" data-act="look" data-id="${part}:${i}" aria-pressed="${c.look[part]===i}" aria-label="${t('hero.color',{part:label,n:i+1})}"></button>`).join('')}</div>`};
+  const c=S.core;
+  const sw=(part,list,order=list.map((_,i)=>i))=>{const label=t('hero.'+part);return`<div class="swatches"><span>${label}</span>${order.map((i,n)=>{
+    const natural=part==='shirt'&&!i,name=natural?t('hero.natural'):t('hero.color',{part:label,n:n+1});
+    return`<button type="button" id="sw_${part}_${i}" class="sw${natural?' natural':''}"${natural?'':` style="background:${list[i]}"`} data-act="look" data-id="${part}:${i}" aria-pressed="${c.look[part]===i}" aria-label="${name}" title="${name}"></button>`;}).join('')}</div>`};
   const votes=live('good').concat(live('bad'));
   const setting=(label,control)=>`<div class="setting"><span>${label}</span>${control}</div>`;
   const volumes=[1,2,3].map(v=>btn('volume',t('set.vol'+v),'sm',String(v),`aria-pressed="${c.volume===v}"${c.sound?'':' disabled'}`)).join('');
   return`<div class="head"><h2>${t('hero.title')}</h2>${btn('profile',t('hero.editId'),'sm')}</div>
-  <div class="card frame"><canvas id="avatar" class="avatar" width="64" height="68"></canvas><h3 style="text-align:center">${esc(c.name||'Hero')} · ${t('title.'+R.title)}</h3>
+  <div class="card frame"><canvas id="avatar" class="avatar" width="64" height="68"${R.aura?` style="--aura:${ATTR[R.aura.key].c}"`:''}></canvas><h3 style="text-align:center">${esc(c.name||'Hero')} · ${t('title.'+R.title)}</h3>
   <p style="text-align:center">${t('hero.iam',{identity:esc(c.identity||t('hero.defaultId'))})}</p><p class="sub" style="text-align:center">${t('hero.votes',{done:R.done,best:R.best})}</p>
   ${partner.active()?`<div class="row" style="justify-content:center"><b class="pid">${t('hero.playerId',{id:esc(partner.playerId())})}</b>${btn('p-copy',t('partner.copy'),'ghost sm')}</div>`:`<p class="sub" style="text-align:center">${t('hero.noId')}</p>`}</div>
   ${inventory()}
-  <div class="card frame"><h3>${t('hero.look')}</h3>${shelf('g',GENDERS.map(id=>itemTile('g',id)).join(''))}${sw('skin',SKINS)}${sw('hair',HAIRS)}${sw('shirt',SHIRTS)}</div>
-  <div class="card frame"><h3>${t('hero.attributes')}</h3><div class="stats">${Object.entries(ATTR).map(([k,a])=>`<div class="stat"><span>${t('attr.'+k)}</span><div class="bar" style="--c:${a.c}"><i style="width:${R.attr[k]/max*100}%"></i></div><span>${R.attr[k]}</span></div>`).join('')}</div></div>
+  <div class="card frame"><h3>${t('hero.look')}</h3>${shelf('g',GENDERS.map(id=>itemTile('g',id)).join(''))}${sw('skin',SKINS)}${sw('hair',HAIRS)}${sw('shirt',SHIRTS,SHIRT_ORDER)}<p class="sub">${t('hero.shirtHelp')}</p></div>
+  ${attributes()}
   ${votes.length?`<div class="card frame"><h3>${t('hero.perHabit')}</h3>${votes.map(h=>`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span style="min-width:0;overflow-wrap:anywhere">${esc(h.name)}</span><b style="font-family:var(--fl)">${R.votes[h.id]||0}</b></div>`).join('')}</div>`:''}
   <div class="card frame"><h3>${t('hero.contract')}</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${c.contract?esc(c.contract):`<span class="sub">${t('hero.noContract')}</span>`}</p><div class="row">${btn('p-open',t('hero.openPartner'),'gold sm')}</div></div>
   <div class="card frame"><h3>${t('hero.settings')}</h3>${setting(t('lang.label'),langSwitch())}${setting(t('set.graphics'),`<div class="seg">${['full','light'].map(q=>btn('gfx',t('set.gfx.'+q),'sm',q,`aria-pressed="${World.lite()===(q==='light')}"`)).join('')}</div>`)}${setting(t('set.sound'),`<div class="seg">${btn('sound',t(c.sound?'set.on':'set.off'),'sm','',`aria-pressed="${c.sound}"`)}</div>`)}${setting(t('set.volume'),`<div class="seg">${volumes}</div>`)}
@@ -559,7 +604,7 @@ function characterForm(){
 }
 const normalizeChoice=d=>{const look=normalizeLook(d);return{g:look.g,w:look.w};};
 function maybeOnboard(){if(!S.core.onboarded)onboard();else if(!S.core.look.g)characterForm();}
-function guide(){openModal('guide',`<h2>${t('guide.title')}</h2>${[1,2,3,4,5].map(i=>`<p><b>${t(`guide.${i}t`)}</b> ${t(`guide.${i}`)}</p>`).join('')}${btn('close',t('guide.ok'),'gold')}`);}
+function guide(){openModal('guide',`<h2>${t('guide.title')}</h2>${[1,2,3,4,5,6].map(i=>`<p><b>${t(`guide.${i}t`)}</b> ${t(`guide.${i}`)}</p>`).join('')}${btn('close',t('guide.ok'),'gold')}`);}
 
 /* ===== BACKUP ===== */
 function clearCache(){try{localStorage.removeItem(LS);}catch(e){}}
@@ -623,8 +668,9 @@ document.addEventListener('click',ev=>{
   else if(a==='yes'){const f=confirmFn;closeModal();f&&f();}
   else if(a==='profile')profileForm();
   else if(a==='look'){const[p,i]=id.split(':');c.look[p]=+i;touchCore();play('cursor');renderView();}
+  else if(a==='inv')openInventory(id);
   else if(a==='wear'){const{slot,value}=partOf(id);if(slot!=='g'&&slot!=='w'&&!canWear(owned(),slot,value))return;
-    c.look={...normalizeLook(c.look),[slot]:value};touchCore();play('confirm');renderView();
+    c.look={...normalizeLook(c.look),[slot]:value};if(INV_TABS.includes(slot))invSlot=slot;touchCore();play('confirm');renderView();
     $('#modalBox').querySelectorAll('[data-act="wear"]').forEach(el=>{const p=partOf(el.dataset.id);el.setAttribute('aria-pressed',normalizeLook(c.look)[p.slot]===p.value);});}
   else if(a==='sound'){c.sound=!c.sound;touchCore();render();play('confirm');}
   else if(a==='volume'){c.volume=+id;touchCore();render();play('confirm');}
@@ -676,6 +722,12 @@ document.addEventListener('change',ev=>{
   if(ev.target.type==='radio')paintPicker();
   if(ev.target.id==='bkFile'&&ev.target.files[0]){const r=new FileReader();r.onload=()=>applyBackup(String(r.result));r.readAsText(ev.target.files[0]);}
 });
+/* arrow keys move between the inventory tabs */
+document.addEventListener('keydown',ev=>{
+  const step={ArrowLeft:-1,ArrowRight:1}[ev.key];if(!step||!ev.target.matches?.('.invtabs [role=tab]'))return;
+  ev.preventDefault();const next=INV_TABS[(INV_TABS.indexOf(invSlot)+step+INV_TABS.length)%INV_TABS.length];
+  openInventory(next);$('#inv_'+next)?.focus();
+});
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&modalKind&&modalKind!=='onboard'&&modalKind!=='character'){play('cancel');closeModal();if(!S.core.onboarded)onboard();}});
 
 /* ===== START ===== */
@@ -701,7 +753,8 @@ export function startGame(opts){
   onLangChange(changeLanguage);
   addEventListener('pointerdown',unlockAudio);addEventListener('keydown',unlockAudio);
   loadLocal();
-  World.info=()=>({level:R?R.level:1,streak:R?R.streak:0,look:S.core.look,foe:currentFoe()});
+  World.info=()=>({level:R?R.level:1,streak:R?R.streak:0,look:S.core.look,foe:currentFoe(),tired:!!R?.tired,
+    aura:R?.aura?{color:ATTR[R.aura.key].c,rank:R.aura.rank}:null});
   /* on wide screens the menu floats over the right side of the scene */
   World.cover=()=>innerWidth>=900?$('.right').offsetWidth:0;
   World.onSlow=()=>{toast(t('toast.gfxLight'));if(tab==='hero')renderView();};

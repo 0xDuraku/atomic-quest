@@ -9,9 +9,16 @@
 export const GENDERS = ['m', 'f'];
 export const WEAPONS = ['sword', 'bow', 'staff'];
 /** How many colours each of these offers (the colours themselves live with the sprites). */
-export const COLOURS = { skin: 4, hair: 6, shirt: 6 };
-/** The sound of each weapon and the moment (in seconds) its attack reaches the monster. */
-export const ATTACKS = { sword: { sound: 'attack', hit: 0.42 }, bow: { sound: 'bow', hit: 0.72 }, staff: { sound: 'magic', hit: 0.86 } };
+export const COLOURS = { skin: 4, hair: 6, shirt: 7 };
+/**
+ * The sound of each weapon, the moment (in seconds) its attack reaches the monster, and the moment
+ * the weapon skill unlocked by Wisdom starts.
+ */
+export const ATTACKS = {
+  sword: { sound: 'attack', hit: 0.42, skillAt: 1.3 },
+  bow: { sound: 'bow', hit: 0.72, skillAt: 1.35 },
+  staff: { sound: 'magic', hit: 0.86, skillAt: 1.45 },
+};
 
 /** Inventory slots, in the order they are listed. `b` (back) and `h` (head) may stay empty. */
 export const SLOTS = ['t', 'o', 'b', 'h'];

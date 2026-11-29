@@ -137,28 +137,32 @@ export function canRecord(habits, dayLog, habit, mode, day) {
 
 export const entryXp = (entry) => Math.max(0, Math.min(100, +entry?.xp || 0));
 
+/** Bonus gold written on a check-in (see attrs.js), never more than half of its coins again. */
+export const entryBonus = (entry) => (entry?.v === ENTRY_VERSION ? Math.max(0, Math.min(Math.ceil(Math.floor(entryXp(entry) / 2) / 2), Math.floor(+entry.g) || 0)) : 0);
+
 /** XP and gold earned by one day's check-ins. */
 export function dayReward(entries) {
   let xp = 0, gold = 0, oldXp = 0, oldGold = 0;
   for (const entry of entries) {
     const value = entryXp(entry), coins = Math.floor(value / 2);
-    if (entry.v === ENTRY_VERSION) { xp += value; gold += coins; } else { oldXp += value; oldGold += coins; }
+    if (entry.v === ENTRY_VERSION) { xp += value; gold += coins + entryBonus(entry); } else { oldXp += value; oldGold += coins; }
   }
   return { xp: xp + Math.min(LEGACY_XP_CAP, oldXp), gold: gold + Math.min(LEGACY_GOLD_CAP, oldGold) };
 }
 
 /**
  * The most a day can be worth: every quest completed in full and every monster resisted.
- * `worth(habit)` is the XP of that best check-in.
+ * `worth(habit)` is the XP of that best check-in, `extra(coins)` the bonus gold it would get.
  */
-export function dayMaximum(habits, dayLog, day, worth) {
+export function dayMaximum(habits, dayLog, day, worth, extra = () => 0) {
   let xp = 0, gold = 0;
   for (const habit of habits) {
     const entry = dayLog[habit.id];
     if (!MODES[habit.k] || (!entry && (!activeOn(habit, day) || recordedElsewhere(habits, dayLog, habit)))) continue;
-    const best = entry && (entry.s === 'full' || entry.s === 'resist') ? entryXp(entry) : worth(habit);
+    const settled = entry && (entry.s === 'full' || entry.s === 'resist');
+    const best = settled ? entryXp(entry) : worth(habit), coins = Math.floor(best / 2);
     xp += best;
-    gold += Math.floor(best / 2);
+    gold += coins + (settled ? entryBonus(entry) : extra(coins));
   }
   return { xp, gold };
 }

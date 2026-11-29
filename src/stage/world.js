@@ -24,7 +24,12 @@ function drawStill(canvas) {
   const free = w - World.cover() / 3;
   const place = (sprite, x, tall) => g.drawImage(sprite, Math.round(x - sprite.width * tall / sprite.height / 2), Math.round(ground - tall + 3), Math.round(sprite.width * tall / sprite.height), Math.round(tall));
   const tall = Math.min(68, h * 0.55);
-  place(heroCanvas(info.look), free * 0.3, tall);
+  if (info.aura) {
+    const x = free * 0.3, y = ground - tall * 0.5, glow = g.createRadialGradient(x, y, 0, x, y, tall * 0.75);
+    glow.addColorStop(0, info.aura.color + 'aa'); glow.addColorStop(1, info.aura.color + '00');
+    g.fillStyle = glow; g.fillRect(x - tall, y - tall, tall * 2, tall * 2);
+  }
+  place(heroCanvas(info.look, 0, info.tired ? 'tired' : ''), free * 0.3, tall);
   if (info.foe) place(foeCanvas(info.foe.type, info.foe.color), free * 0.72, tall * 1.05);
 }
 function standIn(canvas) {
@@ -78,7 +83,7 @@ export const World = {
       standIn(canvas);
     }
   },
-  play(name) { engine?.play(name); },
+  play(name, options) { engine?.play(name, options); },
   resize() { engine?.resize(); },
   /** Where `who` ('hero' or 'foe') is, in percent of the scene. */
   spot(who) { return engine?.spot(who) || { x: who === 'foe' ? 68 : 30, y: 40 }; },

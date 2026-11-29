@@ -50,6 +50,14 @@ a{color:var(--xp)}
 .float{position:absolute;z-index:4;font:700 24px/1 var(--fb);pointer-events:none;white-space:nowrap;transform:translateX(-50%);
   text-shadow:0 2px 0 var(--deep),2px 0 0 var(--deep),-2px 0 0 var(--deep),0 -2px 0 var(--deep),0 0 12px rgba(0,0,0,.6);animation:rise 1.4s ease-out forwards}
 @keyframes rise{from{margin-top:8px;opacity:0}15%{opacity:1}70%{opacity:1}to{margin-top:-46px;opacity:0}}
+.banner{position:absolute;z-index:4;left:50%;top:34%;transform:translateX(-50%);pointer-events:none;white-space:nowrap;
+  font:700 clamp(20px,5.4vw,34px)/1.1 var(--fd);letter-spacing:.06em;color:var(--gold-hi);padding:4px 26px 6px;
+  background:linear-gradient(90deg,transparent,rgba(9,11,26,.82) 18% 82%,transparent);
+  text-shadow:0 2px 0 var(--deep),2px 0 0 var(--deep),-2px 0 0 var(--deep),0 -2px 0 var(--deep),0 0 16px currentColor;animation:banner 1.4s ease-out forwards}
+.float.crit{font-size:30px;line-height:1.05;text-align:center;white-space:pre;animation-duration:1.5s}
+.banner.skill{color:#a9e6ff}
+.banner.shield{color:#d3beff}
+@keyframes banner{from{opacity:0;scale:1.7}12%{opacity:1;scale:1}78%{opacity:1}to{opacity:0}}
 .tools{position:absolute;z-index:3;right:10px;bottom:10px;display:flex;gap:7px;align-items:center}
 .tool{width:34px;height:32px;display:grid;place-items:center;padding:0;cursor:pointer;background:rgba(11,13,30,.84);border:1px solid var(--line);border-radius:2px}
 .tool canvas,.scene .tool canvas{position:static;opacity:1;width:20px;height:20px;image-rendering:pixelated}
@@ -66,6 +74,8 @@ a{color:var(--xp)}
 .barrow{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:9px;align-items:center;font:700 13px/1.2 var(--fb);color:var(--mute);letter-spacing:.04em}
 .barrow span:last-child{font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
 .chips{display:flex;gap:4px 16px;font:700 14px var(--fb);flex-wrap:wrap}
+.chips .tired{color:#2b040a;background:var(--bad);padding:0 7px;border-radius:2px}
+.chips .guard{color:#c9b2ff}
 .chips .streak{color:#ffab6b}.chips .power{color:var(--good)}.chips .gold{color:var(--gold-hi)}
 
 /* ===== phone layout: the scene stays on top, the menu sits at the bottom ===== */
@@ -99,6 +109,7 @@ nav button[aria-current="page"] canvas{opacity:1;filter:none}
     background:var(--win);border:1px solid var(--line);border-radius:2px;box-shadow:inset 0 0 0 3px rgba(4,6,16,.55),inset 0 0 0 4px var(--line-soft),0 8px 24px rgba(0,0,0,.45)}
   .hud::after{content:"";position:absolute;inset:-7px;pointer-events:none;
     background:var(--corner) left top/12px 12px no-repeat,var(--corner) right top/12px 12px no-repeat,var(--corner) left bottom/12px 12px no-repeat,var(--corner) right bottom/12px 12px no-repeat}
+  .banner{left:calc((100% - var(--column)) / 2);font-size:36px}
   #placeTag{left:22px;top:22px;font-size:17px;padding:5px 18px 6px}
   .tools{top:22px;bottom:auto;right:calc(var(--column) + 22px)}
   #foeTag{top:auto;bottom:22px;right:calc(var(--column) + 22px);max-width:calc(100vw - var(--column) - 420px);min-width:150px;font-size:16px;padding:7px 16px 9px}
@@ -143,6 +154,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .status{display:grid;gap:1px;background:var(--well);border-left:3px solid var(--line);padding:8px 12px}
 .status.good{border-color:var(--good)} .status.good b{color:var(--good)}
 .status.bad{border-color:var(--bad)} .status.bad b{color:#ff9aa2}
+.status.shield{border-color:#b99ae6} .status.shield b{color:#d3beff}
 .status b{font:700 16px var(--fb);overflow-wrap:anywhere} .status span{font-size:13.5px;color:var(--mute)}
 .status p{margin:0 0 6px;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
 .unlock{font-size:14.5px;background:var(--well);border:1px dashed var(--line-soft);padding:7px 11px;color:var(--gold-hi);overflow-wrap:anywhere}
@@ -159,11 +171,20 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .mark{font:700 21px/1 var(--fb);width:32px;height:32px;display:grid;place-items:center;flex:none;background:var(--well);border:1px solid var(--line-soft);cursor:pointer}
 .mark.p{color:var(--good)} .mark.m{color:var(--bad)} .mark.n{color:var(--mute)}
 .stack{display:grid;gap:7px}
-.stats{display:grid;gap:9px}
-.stat{display:grid;grid-template-columns:100px minmax(0,1fr) 48px;gap:10px;align-items:center;font:600 15px var(--fb)}
-.stat span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.attr{display:grid;grid-template-columns:38px minmax(0,1fr);gap:12px;align-items:start;padding-top:10px;border-top:1px solid var(--line-soft)}
+.rank{display:grid;place-items:center;width:38px;height:38px;font:700 22px/1 var(--fd);color:var(--c);background:var(--well);border:1px solid var(--c);box-shadow:inset 0 0 0 2px rgba(4,6,16,.7)}
+.rank.aura{box-shadow:inset 0 0 0 2px rgba(4,6,16,.7),0 0 12px var(--c);animation:glow 2.4s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:inset 0 0 0 2px rgba(4,6,16,.7),0 0 3px var(--c)}}
+.attr>div{display:grid;gap:3px;min-width:0}
+.attr-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font:700 16px var(--fb)}
+.attr-head em{font:600 13px var(--fb);color:var(--c);white-space:nowrap}
+.attr-head small{font:600 14px var(--fb);color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.attr .perk{font-size:15px;color:var(--ink)}
+.attr .next{font-size:13.5px;color:var(--mute)}
 .avatar{display:block;width:192px;height:204px;max-width:100%;image-rendering:pixelated;margin:0 auto;border:1px solid var(--line);
   background:radial-gradient(ellipse at 50% 92%,rgba(255,200,110,.45),rgba(60,62,128,.35) 45%,var(--well) 75%)}
+.avatar[style*="--aura"]{border-color:var(--aura);box-shadow:0 0 18px -4px var(--aura);
+  background:radial-gradient(ellipse at 50% 92%,rgba(255,200,110,.35),transparent 40%),radial-gradient(ellipse at 50% 55%,color-mix(in srgb,var(--aura) 55%,transparent),transparent 68%),var(--well)}
 .swatches{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
 .swatches>span{font:600 14.5px var(--fb);color:var(--mute);width:60px}
 .sw{width:32px;height:32px;border:2px solid var(--deep);border-radius:2px;box-shadow:0 0 0 1px var(--line-soft);cursor:pointer}
@@ -260,7 +281,7 @@ body:has(.timer) .toasts{top:calc(12px + env(safe-area-inset-top,0px));bottom:au
   .login h1{font-size:42px}
 }
 
-@media(prefers-reduced-motion:reduce){.float{animation-duration:1.8s}.levelup h2,.modal,.toast{animation:none}.bar i,.scene canvas{transition:none}}
+@media(prefers-reduced-motion:reduce){.float{animation-duration:1.8s}.levelup h2,.modal,.toast,.banner,.rank.aura{animation:none}.bar i,.scene canvas{transition:none}}
 
 /* inventory: a shelf of pieces per slot; each tile shows the character wearing it */
 .shelf{display:grid;gap:6px}
@@ -280,4 +301,12 @@ body:has(.timer) .toasts{top:calc(12px + env(safe-area-inset-top,0px));bottom:au
 .item.locked{cursor:default;border-style:dashed}
 .item.locked canvas{filter:grayscale(1) brightness(.65);opacity:.85}
 .item.locked b{color:var(--mute)}
+.invtabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line-soft);scrollbar-width:none}
+.invtabs button{flex:1 0 auto;min-height:38px;padding:4px 7px 5px;cursor:pointer;color:var(--mute);font:700 14.5px/1.2 var(--fb);white-space:nowrap;
+  background:none;border:1px solid transparent;border-bottom:0;border-radius:2px 2px 0 0}
+.invtabs button:hover{color:var(--ink)}
+.invtabs button[aria-selected="true"]{color:var(--gold-hi);border-color:var(--gold);background:linear-gradient(180deg,rgba(217,182,114,.26),rgba(217,182,114,.04))}
+.invtabs button:focus-visible{outline-offset:-3px}
+@media(max-width:379px){.invtabs button{font-size:12px;padding-inline:1px}}
+.sw.natural{background:linear-gradient(135deg,#5fae44 0 34%,#8d6a45 34% 66%,#4f8ff7 66%)}
 .loot{grid-template-columns:repeat(auto-fit,minmax(88px,110px));justify-content:center;width:100%}

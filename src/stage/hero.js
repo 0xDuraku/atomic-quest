@@ -2,12 +2,14 @@
  * The player's character, drawn in layers: back item, quiver, hair, legs, clothes, head, head item,
  * then the weapon with the arms that hold it. 64 by 68 pixels, facing right.
  * Frames 0-3 breathe; pose 'ready' prepares an attack and 'strike' releases it.
+ * Pose 'tired' is the idle stance at low HP: slumped, heavy-eyed and sweating.
  */
 import { Pix, ramp, mix, reseed, between } from './pix.js';
 
 export const SKINS = ['#ffd9b3', '#f2bd94', '#d1946a', '#9c6444'];
 export const HAIRS = ['#2b2238', '#7a4a2e', '#e0a93e', '#c8465a', '#4f8ff7', '#e9e6f7'];
-export const SHIRTS = ['#4f8ff7', '#e0556a', '#3fae72', '#8b5cf6', '#f08c38', '#4a4766'];
+/** Fabric colours. The first one means "as made": green leaves, brown rags and blue cloth on the other outfits. */
+export const SHIRTS = ['#4f8ff7', '#e0556a', '#3fae72', '#8b5cf6', '#f08c38', '#4a4766', '#4f8ff7'];
 
 export const HERO_SIZE = [64, 68];
 
@@ -86,11 +88,15 @@ function bareFeet(p, X, stride, skin) {
 }
 const boots = (p, X, stride) => { feet(p, X, stride, LEATHER); p.rect(X + 4 - stride, 58, 8, 1, LEATHER[3]); p.rect(X + 14 + stride, 58, 6, 1, LEATHER[3]); };
 
+/* leaves and sacking keep their own colour until the player picks a fabric colour */
+const leavesOf = (look) => (look.shirt ? ramp(SHIRTS[look.shirt]) : LEAF);
+const sackOf = (look) => (look.shirt ? ramp(mix(SHIRTS[look.shirt], SACK[2], 0.26)).slice(0, 4) : SACK);
+
 /* a single leaf with its midrib, pointing from (x, y) towards (tx, ty) */
-function leaf(p, x, y, tx, ty, w, tone) {
+function leaf(p, x, y, tx, ty, w, tone, shades = LEAF) {
   const mx = (x + tx) / 2, my = (y + ty) / 2, len = Math.hypot(tx - x, ty - y) || 1, nx = (-(ty - y) / len) * w, ny = ((tx - x) / len) * w;
-  p.poly([[x, y], [mx + nx, my + ny], [tx, ty], [mx - nx, my - ny]], LEAF.slice(tone, tone + 3));
-  p.line(x, y, tx, ty, LEAF[Math.min(4, tone + 3)]);
+  p.poly([[x, y], [mx + nx, my + ny], [tx, ty], [mx - nx, my - ny]], shades.slice(tone, tone + 3));
+  p.line(x, y, tx, ty, shades[Math.min(4, tone + 3)]);
 }
 
 /* ===== OUTFITS ===== each has legs(), body(), and says how its arms and shoulder look */
@@ -99,31 +105,31 @@ const OUTFITS = {
     legs(p, X, stride, c) { legShape(p, X, stride, c.skin); bareFeet(p, X, stride, c.skin); },
     body(p, s, X, Y, c) {
       p.poly(torso(s, X, Y, 47), c.skin);
-      p.poly([[X + s.sl, 30 + Y], [X + (c.female ? s.sr : 14), 30 + Y], [X + s.wr, 37 + Y], [X + s.wr, 45 + Y], [X + s.wl, 45 + Y], [X + s.wl, 33 + Y]], LEAF.slice(0, 4), 0.2);
-      for (const [x, y, dx, tone] of [[8, 29, -2, 2], [12, 31, 1, 1], [17, c.female ? 29 : 34, 3, 2], [9, 35, -3, 1], [15, 36, 2, 2]]) leaf(p, X + x, y + Y, X + x + dx, y + 9 + Y, 3, tone);
-      for (const [x, y, dx] of [[7, 41, -4], [10, 42, -2], [13, 41, 0], [16, 42, 2], [19, 41, 4]]) leaf(p, X + x, y + Y, X + x + dx, 53 + (x % 3), 3.2, x % 2 ? 1 : 2);
+      p.poly([[X + s.sl, 30 + Y], [X + (c.female ? s.sr : 14), 30 + Y], [X + s.wr, 37 + Y], [X + s.wr, 45 + Y], [X + s.wl, 45 + Y], [X + s.wl, 33 + Y]], c.leaves.slice(0, 4), 0.2);
+      for (const [x, y, dx, tone] of [[8, 29, -2, 2], [12, 31, 1, 1], [17, c.female ? 29 : 34, 3, 2], [9, 35, -3, 1], [15, 36, 2, 2]]) leaf(p, X + x, y + Y, X + x + dx, y + 9 + Y, 3, tone, c.leaves);
+      for (const [x, y, dx] of [[7, 41, -4], [10, 42, -2], [13, 41, 0], [16, 42, 2], [19, 41, 4]]) leaf(p, X + x, y + Y, X + x + dx, 53 + (x % 3), 3.2, x % 2 ? 1 : 2, c.leaves);
       p.line(X + s.wl, 41 + Y, X + s.wr, 41 + Y, '#6e4a24'); p.line(X + s.wl, 42 + Y, X + s.wr, 42 + Y, '#9a7038');
       p.ball(X + 15, 42 + Y, 1.6, 1.6, ['#d9571c', '#ffb52e', '#ffe98a']);
     },
     arm: (c) => ({ upper: c.skin[2], fore: c.skin[3] }),
-    shoulder(p, X, Y) { leaf(p, X + 14, 30 + Y, X + 22, 33 + Y, 3, 1); },
+    shoulder(p, X, Y, c) { leaf(p, X + 14, 30 + Y, X + 22, 33 + Y, 3, 1, c.leaves); },
   },
   rags: {
     legs(p, X, stride, c) {
       legShape(p, X, stride, c.skin);
-      p.poly([[X + 7 - stride, 46], [X + 13 - stride / 2, 46], [X + 12 - stride, 55], [X + 10 - stride, 53], [X + 8 - stride, 56], [X + 6.5 - stride, 53]], SACK, 0.25);
-      p.poly([[X + 13, 46], [X + 19, 46], [X + 19 + stride / 2, 53], [X + 17 + stride / 2, 56], [X + 15 + stride / 2, 52], [X + 13.5, 54]], SACK, 0.25);
+      p.poly([[X + 7 - stride, 46], [X + 13 - stride / 2, 46], [X + 12 - stride, 55], [X + 10 - stride, 53], [X + 8 - stride, 56], [X + 6.5 - stride, 53]], c.sack, 0.25);
+      p.poly([[X + 13, 46], [X + 19, 46], [X + 19 + stride / 2, 53], [X + 17 + stride / 2, 56], [X + 15 + stride / 2, 52], [X + 13.5, 54]], c.sack, 0.25);
       bareFeet(p, X, stride, c.skin);
     },
     body(p, s, X, Y, c) {
-      p.poly([[X + s.sl, 28 + Y], [X + s.sr, 28 + Y], [X + s.wr, 41 + Y], [X + s.hr, 51], [X + 18, 47], [X + 15, 50], [X + 12, 46], [X + 9, 51], [X + 7, 47], [X + s.hl, 50], [X + s.wl, 41 + Y]], SACK, 0.3);
+      p.poly([[X + s.sl, 28 + Y], [X + s.sr, 28 + Y], [X + s.wr, 41 + Y], [X + s.hr, 51], [X + 18, 47], [X + 15, 50], [X + 12, 46], [X + 9, 51], [X + 7, 47], [X + s.hl, 50], [X + s.wl, 41 + Y]], c.sack, 0.3);
       p.poly([[X + 11, 28 + Y], [X + 17, 28 + Y], [X + 14, 33 + Y]], c.skin);
       p.rect(X + 7, 33 + Y, 4, 4, '#8a7a4a'); p.rect(X + 15, 44, 4, 3, '#4f5a6e');
       for (const [x, y] of [[7, 32], [10, 37], [15, 43], [19, 46]]) p.set(X + x, y + Y, '#d8c9a0');
       p.line(X + s.wl, 41 + Y, X + s.wr, 41 + Y, '#c9ac72'); p.line(X + 15, 42 + Y, X + 16, 47 + Y, '#c9ac72'); p.line(X + 13, 42 + Y, X + 12, 45 + Y, '#a88a52');
     },
-    arm: (c) => ({ upper: SACK[2], fore: c.skin[3] }),
-    shoulder(p, X, Y) { p.ball(X + 17, 30 + Y, 3, 2.8, SACK); p.set(X + 15, 32 + Y, SACK[0]); p.set(X + 18, 33 + Y, SACK[2]); },
+    arm: (c) => ({ upper: c.sack[2], fore: c.skin[3] }),
+    shoulder(p, X, Y, c) { p.ball(X + 17, 30 + Y, 3, 2.8, c.sack); p.set(X + 15, 32 + Y, c.sack[0]); p.set(X + 18, 33 + Y, c.sack[2]); },
   },
   tunic: {
     legs(p, X, stride) { legShape(p, X, stride, PANTS); boots(p, X, stride); },
@@ -206,15 +212,20 @@ function longHair(p, X, Y, wave, hair) {
   p.poly([[X + 6, 9 + Y], [X + 14, 20 + Y], [X + 11, 29 + Y], [X + 11, 37 + Y], [X + 6, 45 + Y], [X + 6, 39 + Y], [X + 1 - wave, 45], [X - wave / 2, 34 + Y], [X + 1, 24 + Y], [X + 1, 14 + Y]], hair.slice(0, 4), 0.2);
   p.line(X + 4, 24 + Y, X + 2 - wave / 2, 38 + Y, hair[3]); p.line(X + 7, 28 + Y, X + 7, 37 + Y, hair[0]);
 }
-function head(p, X, Y, wave, c, blink) {
+function head(p, X, Y, wave, c, blink, tired) {
   const { skin, hair, female } = c;
   p.ball(X + 14, 18 + Y, female ? 8.8 : 9.2, 9.6, [skin[1], skin[2], skin[2], skin[3]], 0.12, -0.7);
-  if (blink) { p.rect(X + 16, 20 + Y, 3, 1, INK); p.rect(X + 21, 20 + Y, 2, 1, INK); }
+  if (tired && !blink) {
+    /* heavy lids, a shadow under the eyes */
+    p.rect(X + 16, 19 + Y, 3, 1, INK); p.rect(X + 21, 19 + Y, 2, 1, INK); p.rect(X + 17, 20 + Y, 2, 1, INK); p.set(X + 22, 20 + Y, INK);
+    p.rect(X + 16, 21 + Y, 3, 1, mix(c.skinBase, '#4a2a6a', 0.45)); p.rect(X + 21, 21 + Y, 2, 1, mix(c.skinBase, '#4a2a6a', 0.45));
+  } else if (blink) { p.rect(X + 16, 20 + Y, 3, 1, INK); p.rect(X + 21, 20 + Y, 2, 1, INK); }
   else {
     p.rect(X + 17, 18 + Y, 2, 3, INK); p.rect(X + 22, 18 + Y, 1, 3, INK); p.set(X + 17, 18 + Y, '#fff4e0');
     if (female) { p.set(X + 16, 17 + Y, INK); p.set(X + 23, 17 + Y, INK); }
   }
-  if (female) p.rect(X + 19, 24 + Y, 2, 1, mix(c.skinBase, '#c0304a', 0.62));
+  if (tired) { p.rect(X + 19, 24 + Y, 2, 2, '#3a1020'); p.set(X + 18, 25 + Y, skin[0]); }
+  else if (female) p.rect(X + 19, 24 + Y, 2, 1, mix(c.skinBase, '#c0304a', 0.62));
   else p.set(X + 20, 23 + Y, skin[1]);
   p.set(X + 16, 22 + Y, mix(c.skinBase, '#d8506a', female ? 0.55 : 0.4));
   p.ball(X + 12, 12 + Y, 11, 7.6, hair.slice(0, 5));
@@ -262,6 +273,13 @@ function satchel(p, X, Y) {
   p.line(X + 18, 29 + Y, X + 5, 41 + Y, LEATHER[2], 2);
   p.poly([[X + 1, 41 + Y], [X + 9, 41 + Y], [X + 10, 49 + Y], [X + 2, 49 + Y]], LEATHER);
   p.rect(X + 2, 42 + Y, 7, 2, LEATHER[3]); p.rect(X + 3, 39 + Y, 5, 2, '#d8c9a0'); p.set(X + 5, 45 + Y, '#e7b84e');
+}
+
+/* a drop of sweat running down beside the face */
+function sweat(p, X, Y, frame) {
+  const x = X + 26, y = 9 + Y + frame * 2;
+  p.poly([[x + 1, y - 1], [x + 4, y + 4], [x - 1, y + 4]], ['#6fb8ff', '#bfe4ff']);
+  p.ball(x + 1.5, y + 4.5, 2.2, 2, ['#3a7ad0', '#78b8ff', '#e4f4ff']);
 }
 
 /* ===== WEAPONS AND ARMS ===== */
@@ -346,30 +364,34 @@ function staff(p, c, X, Y, pose) {
 const HELD = { sword, bow, staff };
 
 /** `look` must be complete (see normalizeLook in ../items.js). */
-export function drawHero(look, frame = 0, pose = '', blink = false) {
+export function drawHero(look, frame = 0, stance = '', blink = false) {
   reseed(11);
-  const p = new Pix(...HERO_SIZE), lift = pose ? 0 : [0, 0, 1, 1][frame], wave = pose ? 3 : [0, 1, 2, 1][frame];
+  const tired = stance === 'tired', pose = tired ? '' : stance;
+  const p = new Pix(...HERO_SIZE), lift = pose ? 0 : [0, 0, 1, 1][frame] + (tired ? 1 : 0), wave = pose ? 3 : tired ? 0 : [0, 1, 2, 1][frame];
   const lean = look.w === 'sword' ? (pose === 'strike' ? 4 : pose === 'ready' ? -2 : 0) : pose ? -1 : 0;
   const X = 20 + lean, Y = lift, female = look.g === 'f';
+  /* when tired the head hangs forward and the weapon sags */
+  const HX = X + (tired ? 2 : 0), HY = Y + (tired ? 2 : 0);
   const outfit = OUTFITS[look.o], shape = SHAPES[look.g];
   const skinBase = SKINS[look.skin], shirt = ramp(SHIRTS[look.shirt]);
-  const c = { look, female, skinBase, skin: ramp(skinBase).slice(1), hair: ramp(HAIRS[look.hair]), shirt, mantle: shirt.map((s) => mix(s, '#0a0a1e', 0.34)) };
+  const c = { look, female, skinBase, skin: ramp(skinBase).slice(1), hair: ramp(HAIRS[look.hair]), shirt, mantle: shirt.map((s) => mix(s, '#0a0a1e', 0.34)), leaves: leavesOf(look), sack: sackOf(look) };
   c.arm = outfit.arm(c);
 
   /* a short mantle where nothing else covers the back */
   if (outfit.mantle && look.b !== 'cape') p.poly([[X + 5, 27 + Y], [X + 19, 27 + Y], [X + 15, 40 + Y], [X + 9, 37 + Y], [X + 2 - wave, 42 + Y], [X + 1, 33 + Y]], c.mantle, 0.16);
   BACK[look.b]?.(p, X, Y, wave);
   if (look.w === 'bow') quiver(p, X, Y, look.t);
-  if (female) longHair(p, X, Y, wave, c.hair);
+  if (female) longHair(p, HX, HY, wave, c.hair);
   outfit.legs(p, X, pose === 'strike' && look.w === 'sword' ? 4 : pose ? 2 : 0, c);
   outfit.body(p, shape, X, Y, c);
   if (outfit.satchel) satchel(p, X, Y);
-  head(p, X, Y, wave, c, blink);
-  HEADGEAR[look.h]?.(p, X, Y, wave);
+  head(p, HX, HY, wave, c, blink, tired);
+  HEADGEAR[look.h]?.(p, HX, HY, wave);
   if (outfit.scarf) scarfOf(p, X, Y, wave, c);
   if (outfit.collar) { p.poly([[X + 6, 26 + Y], [X + 19, 26 + Y], [X + 17, 30 + Y], [X + 8, 30 + Y]], outfit.collar); p.line(X + 8, 27 + Y, X + 17, 27 + Y, outfit.collar[3]); }
   /* the shoulder piece sits on top of the weapon arm */
-  HELD[look.w](p, c, X, Y, pose);
+  HELD[look.w](p, c, X, Y + (tired ? 1 : 0), pose);
   outfit.shoulder(p, X, Y, c);
+  if (tired) sweat(p, HX, HY, frame);
   return p.outline(INK).canvas();
 }

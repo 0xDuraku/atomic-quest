@@ -59,7 +59,7 @@ test('looks are repaired, including ones written by older versions or other play
 
 test('the longest look fits the server limit', () => {
   const longest = (slot) => itemsIn(slot).map((i) => i.id).sort((a, b) => String(b).length - String(a).length)[0];
-  const look = { skin: 3, hair: 5, shirt: 5, g: 'f', w: 'staff', t: 3, o: longest('o'), b: longest('b'), h: longest('h') };
+  const look = { skin: 3, hair: 5, shirt: 6, g: 'f', w: 'staff', t: 3, o: longest('o'), b: longest('b'), h: longest('h') };
   /* PostgreSQL writes jsonb with a space after every colon and comma */
   const text = JSON.stringify(look).replace(/([:,])/g, '$1 ');
   assert.ok(Buffer.byteLength(text) <= 200, String(Buffer.byteLength(text)));

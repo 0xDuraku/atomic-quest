@@ -30,7 +30,7 @@ an **English / Indonesian** interface and classic 8-bit sound effects.
 
 Male or female, with a sword, a bow or a magic staff — each with its own attack animation and sound.
 Everyone starts in leaves or rags with a wooden weapon; the rest is earned and then stays yours.
-Items are cosmetic only.
+Items are cosmetic only. The inventory shows one kind of item at a time, and the fabric colour applies to every outfit.
 
 | Earned by | Unlocks |
 |---|---|
@@ -39,13 +39,28 @@ Items are cosmetic only.
 | 7-day streak / 7 perfect days in a row / 30-day streak | Red cape, butterfly wings, wings of light |
 | First quest / first weekly review / 5 monsters defeated | Headband, wizard hat, crown |
 
+## Attributes
+
+Each good habit trains one attribute with the XP it earns. Ranks start at 0 (E), 100 (D), 300 (C), 700 (B), 1500 (A) and 3000 XP (S).
+
+| Attribute | Effect | E → S |
+|---|---|---|
+| Vitality | Maximum HP; below 55% the character looks worn out | 100, 115, 130, 150, 175, 200 |
+| Focus | Critical hit when resisting a monster (2 damage) | 0, 10, 15, 20, 25, 35% |
+| Wisdom | Weapon skill after the attack (two levels per weapon) | from C, bigger from A |
+| Spirit | Shield: a slip costs no HP and the monster does not heal | 0, 1, 1, 1, 2, 2 per 7 days |
+| Craft | Bonus gold | 0, 10, 20, 30, 40, 50% |
+
+From rank D an aura in the colour of the strongest attribute surrounds the hero.
+Luck and rank are decided at check-in time and stored on that entry, so ranking up never rewrites history.
+
 ## The world
 
 Pixel sprites stand in a small 3D diorama with dynamic light, depth of field, bloom and particles.
 
 - Four places that unlock with your level: Starter Camp, Consistency Village (Lv 5), Crystal Forest (Lv 10) and Sky Fortress (Lv 20).
 - Night, dawn, day and dusk follow the clock on your device.
-- Completing a quest, resisting or slipping, and levelling up each have their own animation.
+- Completing a quest, resisting or slipping, and levelling up each have their own animation, as do critical hits, weapon skills and the shield.
 - Weak devices switch to a **Light** graphics mode (also selectable in Hero settings). Without WebGL the game
   still works and shows a still picture of your character.
 
@@ -66,6 +81,7 @@ so there are no image or audio assets in the game. Fonts come from Google Fonts.
 | `src/audio.js` | 8-bit sound effects |
 | `src/game.js` | Game rules and screens |
 | `src/items.js` | The cosmetic inventory and what unlocks it, unit tested |
+| `src/attrs.js` | Attribute ranks and their effects, unit tested |
 | `src/rules.js` | The daily list, check-in locking, XP totals and mini versions, unit tested |
 | `src/i18n.js`, `src/lang/` | Translations and language preference |
 | `src/sync.js` | Offline-friendly sync: logs merge per entry, the profile takes the newest version |

@@ -38,6 +38,12 @@ export function createEngine(canvas, host) {
   const heroShadow = actors.blob(HOME.hero.x, HOME.hero.z, 0.85, 0.36);
   const foeShadow = actors.blob(HOME.foe.x, HOME.foe.z, 1.25, 0.5, 0.6);
   const foeHalo = actors.halo(0x7b3fd6, 3.8, HOME.foe.x, 1.35, HOME.foe.z - 0.2, 0.3);
+  /* the aura of the strongest attribute: a glow behind the hero, and from rank B a ring on the ground */
+  const auraGlow = actors.halo(0xffffff, 3, HOME.hero.x, 1.3, HOME.hero.z - 0.25, 0);
+  const auraRing = actors.add(new THREE.Mesh(new THREE.RingGeometry(0.93, 1.07, 40),
+    new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })), HOME.hero.x, 0.06, HOME.hero.z);
+  auraRing.rotation.x = -Math.PI / 2;
+  auraGlow.visible = auraRing.visible = false;
   const spirit = actors.halo(0xffe9a6, 0.62, 0, 0, 0, 1), spiritCore = actors.halo(0xffffff, 0.2, 0, 0, 0, 1);
   const spiritLight = actors.add(new THREE.PointLight(0xffe2a0, 2.2, 4.5, 1.6));
   foe.visible = foeShadow.visible = foeHalo.visible = false;
@@ -150,19 +156,42 @@ export function createEngine(canvas, host) {
       if (k * 5 > wave + 1) { wave += 1; burst(-6 + R() * 12, 2.5 + R() * 2, -2 + R() * 2, [[3, 2.2, 0.8], [1.2, 2.4, 3], [3, 0.9, 1.2], [1.2, 2.8, 1.2]][wave % 4], 36, 3.5); }
     }, { done: () => discard(ring) });
   }
+  /* the Spirit shield: the monster lunges, hits a wall of light and is thrown back */
+  function guard() {
+    const at = HOME.hero.x + 1.1, colour = new THREE.Color(0.75, 0.35, 1.9);
+    const wall = effect(new THREE.CircleGeometry(1.4, 6), additive({ color: colour, opacity: 0, fog: false }), at, 1.35, HOME.hero.z + 0.3);
+    const rim = effect(new THREE.RingGeometry(1.29, 1.42, 6), additive({ color: new THREE.Color(1.8, 1.15, 3.2), opacity: 0, fog: false }), at, 1.35, HOME.hero.z + 0.31);
+    wall.rotation.y = rim.rotation.y = 0.6;
+    let hit = false;
+    timed(1.2, (k, p) => {
+      const t = k * 1.2, show = Math.min(1, t * 9) * Math.min(1, (1.2 - t) * 2.6);
+      let flare = 0;
+      p.heroPose = t < 0.8 ? 'ready' : '';
+      if (t < 0.24) p.foeX = lerp(HOME.foe.x, at + 0.9, (t / 0.24) ** 2);
+      else {
+        const u = Math.min(1, (t - 0.24) / 0.65);
+        if (!hit) { hit = true; shake = 0.24; burst(at + 0.35, 1.4, HOME.hero.z + 0.5, [2.2, 1.3, 3.6], 45, 3.8); }
+        p.foeX = lerp(at + 0.9, HOME.foe.x, ease(u)); p.foeY = Math.sin(u * Math.PI) * 0.5; p.foeGlow += (1 - u) * 1.6;
+        flare = (1 - u) ** 2;
+      }
+      wall.material.opacity = show * (0.07 + flare * 0.22); rim.material.opacity = show;
+      const grow = 0.7 + Math.min(1, t * 7) * 0.3 + flare * 0.18;
+      wall.scale.setScalar(grow); rim.scale.setScalar(grow);
+    }, { kind: 'fight', done: () => { discard(wall); discard(rim); } });
+  }
   const attacks = createAttacks({
     home: HOME, actors, timed, effect, additive, spawn, burst,
-    shake: (amount) => { shake = amount; },
+    shake: (amount) => { shake = Math.max(shake, amount); },
   });
   /* the attack follows the weapon in the hero's hand */
-  const attack = () => attacks(normalizeLook(info.look));
-  const PLAYS = { train, attack, hurt, level: levelUp };
-  function play(name) {
+  const attack = (options) => attacks(normalizeLook(info.look), options);
+  const PLAYS = { train, attack, hurt, guard, level: levelUp };
+  function play(name, options) {
     if (!place) return;
     info = host.info();
     /* the monster being fought is the one on screen, even if another one was shown before */
-    if ((name === 'attack' || name === 'hurt') && info.foe && info.foe.id !== shownFoe?.id) showFoe(info.foe, false);
-    PLAYS[name]?.();
+    if (['attack', 'hurt', 'guard'].includes(name) && info.foe && info.foe.id !== shownFoe?.id) showFoe(info.foe, false);
+    PLAYS[name]?.(options);
   }
 
   /* ---- camera and size ---- */
@@ -229,7 +258,7 @@ export function createEngine(canvas, host) {
     if (time > 3 && !document.hidden) { frames += 1; if (real > Math.max(55, step * 1.5)) slowFrames += 1; }
 
     /* pose */
-    const pose = { heroX: HOME.hero.x, heroY: 0, foeX: HOME.foe.x, foeGlow: 0, foeScale: 1, heroPose: '', heroBlink: time % 3.4 < 0.14 };
+    const pose = { heroX: HOME.hero.x, heroY: 0, foeX: HOME.foe.x, foeY: 0, foeGlow: 0, foeScale: 1, heroPose: '', heroBlink: time % 3.4 < 0.14 };
     for (let i = actions.length - 1; i >= 0; i--) {
       const a = actions[i];
       a.t += dt;
@@ -241,14 +270,16 @@ export function createEngine(canvas, host) {
       const swing = (time * 1.5) % 1;
       pose.heroPose = swing < 0.45 ? 'ready' : swing < 0.75 ? 'strike' : '';
     }
-    const beat = Math.floor(time * 3.4) % 4;
-    actors.frameOf(hero, heroCanvas(info.look, pose.heroPose ? 0 : beat, pose.heroPose, !pose.heroPose && pose.heroBlink));
+    /* at low HP the idle character slumps and breathes slowly */
+    const tired = info.tired && !pose.heroPose;
+    const beat = Math.floor(time * (tired ? 2.1 : 3.4)) % 4;
+    actors.frameOf(hero, heroCanvas(info.look, pose.heroPose ? 0 : beat, pose.heroPose || (tired ? 'tired' : ''), !pose.heroPose && pose.heroBlink));
     hero.position.set(pose.heroX, pose.heroY, HOME.hero.z);
     heroShadow.position.x = pose.heroX;
     if (shownFoe) {
       actors.frameOf(foe, foeCanvas(shownFoe.type, shownFoe.color, Math.floor(time * 4.2) % 4));
       const floats = shownFoe.type % 4 !== 1;
-      foe.position.set(pose.foeX, floats ? 0.22 + Math.sin(time * 1.9) * 0.13 : 0.02, HOME.foe.z);
+      foe.position.set(pose.foeX, pose.foeY + (floats ? 0.22 + Math.sin(time * 1.9) * 0.13 : 0.02), HOME.foe.z);
       foe.scale.setScalar(pose.foeScale);
       foe.material.emissiveIntensity = 0.12 + 0.4 * mood.glow + pose.foeGlow;
       foeShadow.position.x = foeHalo.position.x = pose.foeX;
@@ -262,6 +293,25 @@ export function createEngine(canvas, host) {
     spiritCore.position.copy(spirit.position); spiritLight.position.copy(spirit.position);
     if (info.level >= 3 && R() < dt * 14) spawn({ kind: 'spark', x: spirit.position.x, y: spirit.position.y, z: spirit.position.z, vy: -0.25, life: 0.8, size: 0.035, c: [2.6, 2, 0.9] });
     if (info.streak >= 7 && R() < dt * 22) spawn({ kind: 'ember', x: pose.heroX + (R() - 0.5) * 1.7, y: 0.1, z: HOME.hero.z - 0.12 - R() * 0.4, vy: 0.7 + R() * 0.8, life: 0.8 + R() * 0.7, size: 0.07, c: [3, 0.9 + R() * 0.8, 0.2] });
+
+    const aura = info.aura;
+    auraGlow.visible = !!aura;
+    auraRing.visible = !!aura && aura.rank >= 3;
+    if (aura) {
+      const power = aura.rank / 5, pulse = host.reduced ? 1 : 0.86 + 0.14 * Math.sin(time * 2.4);
+      /* deeper than the interface colour, so that it still reads against the bright scenery */
+      auraGlow.material.color.set(aura.color).offsetHSL(0, 0.25, -0.08);
+      auraGlow.material.opacity = (0.34 + power * 0.24) * pulse;
+      auraGlow.scale.setScalar(2.5 + power * 1.5);
+      auraGlow.position.x = auraRing.position.x = pose.heroX;
+      auraRing.material.color.copy(auraGlow.material.color).multiplyScalar(1.6 + power);
+      auraRing.material.opacity = (0.3 + power * 0.45) * pulse;
+      auraRing.scale.setScalar(0.95 + 0.07 * Math.sin(time * 2.4));
+      if (!host.reduced && R() < dt * (10 + aura.rank * 6)) {
+        const c = auraGlow.material.color;
+        spawn({ kind: 'aura', x: pose.heroX + (R() - 0.5) * 1.7, y: 0.1 + R() * 0.7, z: HOME.hero.z + (R() - 0.35) * 0.5, vy: 0.5 + R() * (0.5 + power), life: 0.7 + R() * 0.9, size: 0.06 + power * 0.03, c: [c.r * 3, c.g * 3, c.b * 3] });
+      }
+    }
 
     const flicker = host.reduced ? 0 : Math.sin(time * 13) * 0.5 + Math.sin(time * 7.3) * 0.35 + (R() - 0.5) * 0.4;
     place.update(time, flicker, host.reduced);
