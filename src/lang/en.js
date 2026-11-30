@@ -458,7 +458,7 @@ export default {
   'tour.friends.t': 'Friends',
   'tour.friends': 'Optional. Turn it on with a unique player name, find friends and send a request they must accept. Friends see the habits you tick to share, your weekly reviews and your milestones (which you can switch off), and can answer with ❤️ or 💔.',
   'tour.ranking.t': 'Leaderboard',
-  'tour.ranking': 'Also optional: you appear only after pressing Join. It ranks 30-day consistency, at most 1 point a day, not level, so new players can compete too.',
+  'tour.ranking': 'Also optional: you appear only after pressing Join. It ranks 30-day consistency, at most 1 point a day, not level, so new players can compete too. You can also send friend requests from this list; your friends are marked with ✓.',
   'tour.trophies.t': 'Trophies',
   'tour.trophies': 'Achievements and how far along you are. Some of them open new items.',
   'tour.journal.t': 'Journal',
@@ -490,4 +490,7 @@ export default {
   'board.days': ({ n }) => `${n} active ${n === 1 ? 'day' : 'days'}`,
   'board.points': 'points',
   'board.add': 'Add friend',
+  'board.invited': 'Wants to be your friend',
+  'board.meet': 'Meet people here: press Add friend. It starts once they accept, and your friends are marked with ✓.',
+  'board.alone': 'No other players yet. Invite a friend to join the leaderboard so you can cheer each other on.',
 };

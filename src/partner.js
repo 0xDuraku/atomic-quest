@@ -201,7 +201,7 @@ export function createPartner({ social, ui, game }) {
   const nameOf = (id) => (id === myId ? t('partner.you') : people[id]?.name || t('partner.someone'));
   function person(id, actions) {
     const p = people[id] || {};
-    return `<div class="line">${avatar(id)}<div class="name"><b>${esc(p.name || '')}</b><div class="cue">${p.level ? t('partner.level', { level: +p.level }) + ' · ' : ''}${esc(p.player_id || '')}</div></div><div class="row">${actions}</div></div>`;
+    return `<div class="line person">${avatar(id)}<div class="name"><b>${esc(p.name || '')}</b><div class="cue">${p.level ? t('partner.level', { level: +p.level }) + ' · ' : ''}${esc(p.player_id || '')}</div></div><div class="row">${actions}</div></div>`;
   }
   function reactions(item) {
     if (item.user_id === myId) {
@@ -243,24 +243,23 @@ export function createPartner({ social, ui, game }) {
     const list = feed.length ? `<div class="list">${feed.map(entry).join('')}</div>` : partners().length ? `<div class="empty frame">${t('partner.feedEmpty')}</div>` : '';
     return hint + list;
   }
+  /* how the player stands with someone listed in the search or on the leaderboard */
+  function relation(id, addLabel) {
+    const link = links.find((l) => otherId(l) === id);
+    if (!link) return { state: 'none', html: btn('p-add', addLabel, 'gold sm', id) };
+    const tag = (state, text) => `<span class="rel-tag ${state}">${text}</span>`;
+    if (link.status === 'accepted') return { state: 'friend', html: tag('friend', `<span aria-hidden="true">✓</span> ${t('partner.already')}`) };
+    if (link.addressee !== myId) return { state: 'waiting', html: tag('waiting', t('partner.waiting')) };
+    return { state: 'invited', html: tag('invited', t('board.invited')) + btn('p-accept', t('partner.accept'), 'gold sm', String(link.id)) };
+  }
   function found(p) {
-    const link = links.find((l) => otherId(l) === p.user_id);
-    const action = !link ? btn('p-add', t('partner.add'), 'gold sm', p.user_id)
-      : link.status === 'accepted' ? `<span class="cue">${t('partner.already')}</span>`
-        : link.addressee === myId ? btn('p-accept', t('partner.accept'), 'gold sm', String(link.id))
-          : `<span class="cue">${t('partner.waiting')}</span>`;
-    return `<div class="line"><div class="name"><b>${esc(p.name)}</b><div class="cue">${esc(p.player_id)}</div></div>${action}</div>`;
+    return `<div class="line person"><div class="name"><b>${esc(p.name)}</b><div class="cue">${esc(p.player_id)}</div></div><div class="row">${relation(p.user_id, t('partner.add')).html}</div></div>`;
   }
   function standing(row) {
     const mine = row.user_id === myId;
-    const link = links.find((l) => otherId(l) === row.user_id);
-    const action = mine ? ''
-      : !link ? btn('p-add', t('board.add'), 'gold sm', row.user_id)
-        : link.status === 'accepted' ? `<span class="cue">${t('partner.already')}</span>`
-          : link.addressee === myId ? btn('p-accept', t('partner.accept'), 'gold sm', String(link.id))
-            : `<span class="cue">${t('partner.waiting')}</span>`;
+    const { state, html: action } = mine ? { state: 'own', html: '' } : relation(row.user_id, t('board.add'));
     const place = +row.place;
-    return `<li class="line rank-row${mine ? ' own' : ''}"><b class="place${place <= 3 ? ' top' + place : ''}">${place}</b>${avatar(row.user_id)}
+    return `<li class="line rank-row ${state}"><b class="place${place <= 3 ? ' top' + place : ''}">${place}</b>${avatar(row.user_id)}
     <div class="name"><b>${esc(mine ? `${row.name} (${t('partner.you')})` : row.name)}</b><div class="cue">${t('partner.level', { level: +row.level })} · ${t('board.days', { n: +row.days })}</div>${action ? `<div class="row">${action}</div>` : ''}</div>
     <div class="points"><b>${game.num(+row.points, 1)}</b><span>${t('board.points')}</span></div></li>`;
   }
@@ -272,7 +271,8 @@ export function createPartner({ social, ui, game }) {
     }
     if (ranksFailed) return `<div class="empty frame"><p>${t('board.failed')}</p>${btn('p-refresh', t('btn.retry'), 'gold')}</div>`;
     if (!ranks) return `<div class="empty frame">${t('load.busy')}</div>`;
-    return `<div><h3>${t('board.title')}</h3><p class="sub">${t('board.sub', { n: +ranks[0]?.players || ranks.length })}</p></div>
+    const others = ranks.some((r) => r.user_id !== myId);
+    return `<div><h3>${t('board.title')}</h3><p class="sub">${t('board.sub', { n: +ranks[0]?.players || ranks.length })}</p><p class="sub">${t(others ? 'board.meet' : 'board.alone')}</p></div>
     <ol class="ranks">${ranks.map(standing).join('')}</ol>${scoring()}
     <div class="row">${btn('p-leave', t('board.leave'), 'ghost sm')}</div>`;
   }

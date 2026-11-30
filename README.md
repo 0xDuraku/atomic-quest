@@ -45,6 +45,7 @@ an **English / Indonesian** interface and classic 8-bit sound effects.
   minus the share of monsters slipped; lists shorter than three are measured against three. The database computes the
   points and accepts only today and yesterday. Check-ins are self-reported, so a faked score can at most equal a perfect one.
 - **Friends**: found by name, player ID or exact email, or added from the ranking; always with the other side's approval.
+  The ranking marks who is already a friend, who is waiting and who sent an invitation.
 
 ## Your character
 
@@ -155,7 +156,7 @@ npm run test:db   # RLS, needs an empty local Postgres server
    - Audience: *External*, then *Publish app* so that more than test users can sign in
 4. **Supabase** > Authentication > Sign In / Providers > Google: paste the Client ID and Client Secret.
 5. **Supabase** > Authentication > URL Configuration: set Site URL and Redirect URL to the Vercel domain.
-6. Add a contact email to `public/privacy.html`.
+6. Put your own contact details in the Contact section of `public/privacy.html`.
 
 ## Add a language
 

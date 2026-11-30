@@ -456,7 +456,7 @@ export default {
   'tour.friends.t': 'Teman',
   'tour.friends': 'Opsional. Aktifkan dengan nama pemain unik, cari teman, lalu kirim undangan yang harus disetujui. Teman melihat kebiasaan yang kamu centang untuk dibagikan, weekly review, dan pencapaianmu (bisa dimatikan), lalu bisa memberi ❤️ atau 💔.',
   'tour.ranking.t': 'Peringkat',
-  'tour.ranking': 'Juga opsional: kamu baru tampil setelah menekan Gabung. Urutannya dari konsistensi 30 hari, maksimal 1 poin per hari, bukan dari level. Jadi pemain baru pun bisa bersaing.',
+  'tour.ranking': 'Juga opsional: kamu baru tampil setelah menekan Gabung. Urutannya dari konsistensi 30 hari, maksimal 1 poin per hari, bukan dari level. Jadi pemain baru pun bisa bersaing. Dari daftar ini kamu juga bisa mengajak pemain lain berteman; yang sudah jadi temanmu diberi tanda ✓.',
   'tour.trophies.t': 'Trofi',
   'tour.trophies': 'Pencapaian beserta progresnya. Sebagian juga membuka item baru.',
   'tour.journal.t': 'Jurnal',
@@ -488,4 +488,7 @@ export default {
   'board.days': ({ n }) => `${n} hari aktif`,
   'board.points': 'poin',
   'board.add': 'Tambah teman',
+  'board.invited': 'Mengajakmu berteman',
+  'board.meet': 'Kenalan dari sini: tekan Tambah teman. Pertemanan baru aktif setelah diterima, dan yang sudah jadi temanmu diberi tanda ✓.',
+  'board.alone': 'Belum ada pemain lain. Ajak temanmu gabung peringkat supaya bisa saling menyemangati.',
 };

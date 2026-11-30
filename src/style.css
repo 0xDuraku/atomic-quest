@@ -100,6 +100,7 @@ nav button[aria-current="page"]{color:var(--gold-hi);border-color:var(--line);ba
 nav button[aria-current="page"] canvas{opacity:1;filter:none}
 .dot{position:absolute;top:2px;right:calc(50% - 21px);min-width:17px;padding:0 4px;border-radius:9px;background:var(--bad);color:#2b040a;font:700 12px/17px var(--fb);font-style:normal;text-align:center}
 @media(max-width:439px){nav button{font-size:11px}}
+@media(max-width:345px){nav button{font-size:9.5px;letter-spacing:0}}
 @media(max-height:700px) and (max-width:899px){.stage .scene{height:calc(184px + env(safe-area-inset-top,0px))}}
 @media(max-height:560px) and (max-width:899px){.stage{position:static}
   .tool.help{position:fixed;left:auto;right:10px;bottom:calc(var(--nav) + 14px + env(safe-area-inset-bottom,0px));z-index:26;height:36px}}
@@ -315,6 +316,17 @@ body:has(.tour) .toasts{display:none}
 .rank-row .place{flex:none;min-width:26px;text-align:center;font:700 19px var(--fb);color:var(--mute);font-variant-numeric:tabular-nums}
 .rank-row .place.top1{color:#ffd76a} .rank-row .place.top2{color:#dfe6f2} .rank-row .place.top3{color:#e3a169}
 .rank-row .name .row{justify-content:flex-start;margin-top:5px}
+.rank-row.friend{border-color:var(--good);box-shadow:inset 4px 0 0 var(--good)}
+.rank-row.invited{border-color:var(--gold-hi)}
+.rel-tag{display:inline-block;padding:3px 10px;border:1px solid;border-radius:2px;font:700 13.5px/1.35 var(--fb)}
+.rel-tag.friend{color:#10230a;background:var(--good);border-color:var(--good)}
+.rel-tag.waiting{color:var(--mute);border-style:dashed}
+.rel-tag.invited{color:var(--gold-hi);border-color:var(--gold)}
+.line .row .rel-tag{align-self:center}
+/* on narrow phones the buttons move under the name instead of squeezing it */
+.line.person{flex-wrap:wrap}
+.line.person .name{flex:1 1 130px}
+.line.person>.row{margin-left:auto}
 .points{flex:none;text-align:right;line-height:1.15}
 .points b{display:block;font:700 21px var(--fb);color:var(--gold-hi);font-variant-numeric:tabular-nums}
 .points span{font-size:12.5px;color:var(--mute)}
