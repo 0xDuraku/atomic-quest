@@ -9,6 +9,6 @@ createdb "$DB"
 args=(-f tests/stub.sql)
 for m in migrations/*.sql; do args+=(-f "$m"); done
 psql -q -v ON_ERROR_STOP=1 -d "$DB" "${args[@]}"
-psql -q -d "$DB" -f tests/rls.sql -f tests/partners.sql
+psql -q -d "$DB" -f tests/rls.sql -f tests/partners.sql -f tests/social.sql
 dropdb "$DB"
 echo "All RLS tests passed."

@@ -36,7 +36,7 @@ test('attribute-bound strings contain no double quotes', () => {
 });
 
 test('every key used literally in the code exists', () => {
-  const code = ['src/game.js', 'src/main.js', 'src/i18n.js', 'src/partner.js'].map(read).join('\n');
+  const code = ['src/game.js', 'src/main.js', 'src/i18n.js', 'src/partner.js', 'src/tour.js'].map(read).join('\n');
   const used = [
     ...code.matchAll(/\bt\('([\w.]+)'(?=[),])/g),
     ...code.matchAll(/(?:reject|showMessage|showLogin)\('([\w.]+)'/g),

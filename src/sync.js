@@ -3,7 +3,7 @@
  * Documents: "core" (profile, habits, rewards, reviews) and "log-YYYY-MM" (daily entries).
  * - Logs are merged per entry (date + habit) and the newest one wins,
  *   so check-ins from a phone and a laptop do not overwrite each other.
- * - Core: the newest version wins, but habits and trophies are combined and sharing follows the latest switch.
+ * - Core: the newest version wins, but habits, trophies and milestones are combined and sharing follows the latest switch.
  * - Before writing, the server version is read and merged first.
  */
 
@@ -50,6 +50,16 @@ function keepNewestSharing(habits, others) {
   }
 }
 
+/* Milestones are combined. Whether friends see them follows the latest time that was switched. */
+function combineFeats(win, lose) {
+  if ((lose.featsAt || 0) > (win.featsAt || 0)) {
+    Object.assign(win, { showFeats: lose.showFeats, featsFrom: lose.featsFrom, featsAt: lose.featsAt });
+  } else if (!win.featsFrom && lose.featsFrom) win.featsFrom = lose.featsFrom;
+  const known = new Set((win.feats || []).map((f) => `${f.k} ${f.ref}`));
+  const missing = (lose.feats || []).filter((f) => !known.has(`${f.k} ${f.ref}`));
+  if (missing.length) win.feats = [...(win.feats || []), ...copy(missing)].sort((a, b) => a.at - b.at).slice(-40);
+}
+
 /** Returns { core, replaced }. `replaced` means another save took over (full reset or restored backup). */
 export function mergeCore(local, remote) {
   if (local.born !== remote.born) {
@@ -64,6 +74,9 @@ export function mergeCore(local, remote) {
   keepNewestSharing(win.habits, lose.habits || []);
   /* trophies and items are never taken away */
   for (const list of ['seen', 'owned']) win[list] = [...new Set([...(win[list] || []), ...(lose[list] || [])])];
+  combineFeats(win, lose);
+  /* a tour seen anywhere counts everywhere */
+  if (lose.toured > (win.toured || 0)) win.toured = lose.toured;
   /* a character made on one device survives a newer save from a device that has not made one yet */
   if (!win.look?.g && lose.look?.g) win.look = copy(lose.look);
   return { core: win, replaced: false };

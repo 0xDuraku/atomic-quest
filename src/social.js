@@ -1,5 +1,7 @@
-/** Access to the partner tables in Supabase. Row Level Security decides who may see and change what. */
+/** Access to the social tables in Supabase. Row Level Security decides who may see and change what. */
 const FEED_DAYS = 30;
+const PROFILE = 'user_id,name,player_id,level,look,board';
+const TARGET = { activity: 'activity_id', review: 'review_id', milestone: 'milestone_id' };
 
 export function supabaseSocial(supabase, userId) {
   const from = (table) => supabase.from(table);
@@ -13,13 +15,13 @@ export function supabaseSocial(supabase, userId) {
     userId,
 
     async profile() {
-      return (await run(from('profiles').select('user_id,name,player_id,level,look').eq('user_id', userId).limit(1)))[0] || null;
+      return (await run(from('profiles').select(PROFILE).eq('user_id', userId).limit(1)))[0] || null;
     },
     async createProfile({ name, level, look }) {
-      return run(from('profiles').insert({ user_id: userId, name, level, look }).select('user_id,name,player_id,level,look').single());
+      return run(from('profiles').insert({ user_id: userId, name, level, look }).select(PROFILE).single());
     },
     async updateProfile(patch) {
-      return run(from('profiles').update(patch).eq('user_id', userId).select('user_id,name,player_id,level,look').single());
+      return run(from('profiles').update(patch).eq('user_id', userId).select(PROFILE).single());
     },
 
     /** Requests and partnerships that involve this player, with the other players' profiles. */
@@ -34,26 +36,28 @@ export function supabaseSocial(supabase, userId) {
     accept: (linkId) => run(from('friendships').update({ status: 'accepted' }).eq('id', linkId)),
     remove: (linkId) => run(from('friendships').delete().eq('id', linkId)),
 
-    /** Newest shared check-ins and reviews of this player and their partners. */
+    /** Newest shared check-ins, reviews and milestones of this player and their friends. */
     async feed() {
       const since = new Date(Date.now() - FEED_DAYS * 864e5).toISOString();
       const newest = (query, n) => run(query.gte('created_at', since).order('created_at', { ascending: false }).limit(n));
-      const [activities, reviews] = await Promise.all([
+      const [activities, reviews, milestones] = await Promise.all([
         newest(from('activities').select('id,user_id,day,habit_name,kind,created_at,reactions(user_id,emoji)').eq('hidden', false), 80),
         newest(from('shared_reviews').select('id,user_id,day,answers,created_at,reactions(user_id,emoji)'), 20),
+        newest(from('milestones').select('id,user_id,day,kind,ref,created_at,reactions(user_id,emoji)'), 60),
       ]);
-      return [...activities.map((a) => ({ ...a, type: 'activity' })), ...reviews.map((r) => ({ ...r, type: 'review' }))]
+      const tagged = (rows, type) => rows.map((row) => ({ ...row, type }));
+      return [...tagged(activities, 'activity'), ...tagged(reviews, 'review'), ...tagged(milestones, 'milestone')]
         .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
     },
     /** `emoji` is 'love', 'break' or null to take the reaction back. */
     async react(type, itemId, emoji) {
-      const column = type === 'review' ? 'review_id' : 'activity_id';
+      const column = TARGET[type];
       await run(from('reactions').delete().eq('user_id', userId).eq(column, itemId));
       if (emoji) await run(from('reactions').insert({ user_id: userId, [column]: itemId, emoji }));
     },
 
     /** Bring the server in line with share.js. Safe to repeat: existing check-ins are never rewritten. */
-    async publish({ keys, activities, reviews }) {
+    async publish({ keys, activities, reviews, milestones }) {
       const mine = (patch) => from('activities').update(patch).eq('user_id', userId);
       let hide = mine({ hidden: true }).eq('hidden', false);
       if (keys.length) hide = hide.not('habit_key', 'in', `(${keys.join(',')})`);
@@ -69,7 +73,16 @@ export function supabaseSocial(supabase, userId) {
       if (reviews.length) {
         await run(from('shared_reviews').upsert(own(reviews), { onConflict: 'user_id,rid', ignoreDuplicates: true }));
       }
+      if (milestones.length) {
+        await run(from('milestones').upsert(own(milestones), { onConflict: 'user_id,kind,ref', ignoreDuplicates: true }));
+      }
     },
+    hideMilestones: () => run(from('milestones').delete().eq('user_id', userId)),
+    /** The server works out the points from these counts. */
+    reportDay: (d) => run(supabase.rpc('report_day', {
+      p_day: d.day, p_quests: d.quests, p_full: d.full, p_mini: d.mini, p_monsters: d.monsters, p_slips: d.slips,
+    })),
+    leaderboard: () => run(supabase.rpc('leaderboard')),
     clear: () => run(supabase.rpc('clear_my_shared_data')),
   };
 }

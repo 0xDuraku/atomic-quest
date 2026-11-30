@@ -21,10 +21,30 @@ Built by **Duraku** out of a personal struggle to become better. Follow [@0xDura
 | Progression | Every quest and monster on the day's list is worth XP, so there is no fixed daily limit |
 | 1% improvement | A compounding curve (a motivational scoring model) |
 | Regular reflection | Weekly review and a 12-week habit tracker |
-| Accountability partner | Opt-in partners with mutual approval, per-habit sharing, a shared timeline and ❤️ / 💔 reactions |
+| Accountability partner | Opt-in friends with mutual approval, per-habit sharing, a shared timeline and ❤️ / 💔 reactions |
+| Consistency over intensity | An opt-in leaderboard ranked by the last 30 days, not by level |
 
 Also: levels, a cosmetic inventory, trophies, a reward shop, Google sign-in, sync across devices,
 an **English / Indonesian** interface and classic 8-bit sound effects.
+
+## Learning the game
+
+- A step-by-step spotlight tutorial starts after the first sign-in: the screen dims, the part being explained stays lit.
+  It covers the ideas behind the app (identity, the four laws), every screen and every feature, and suggests reading
+  *Atomic Habits* from a bookstore or as an official ebook. The **Tutorial** button stays on screen so it can be reopened any time.
+- **How challenging is this quest?** Three questions (how often you already do it, how much effort it takes, how sure you
+  are on your most tired day) suggest a difficulty. After two weeks, the check-ins show whether the target fits.
+- **Which attribute?** One question (“if this became routine for three months, what would grow most?”), examples and
+  effects for each attribute, and a suggestion from the habit's name. The player always decides.
+
+## Friends and ranking
+
+- **Timeline**: shared check-ins, weekly reviews and milestones (level ups, trophies, items, attribute ranks) of friends,
+  with ❤️ / 💔. Milestones can be switched off.
+- **Ranking**: join to be listed. Each day is worth at most 1 point: the share of quests done (a mini version counts half)
+  minus the share of monsters slipped; lists shorter than three are measured against three. The database computes the
+  points and accepts only today and yesterday. Check-ins are self-reported, so a faked score can at most equal a perfect one.
+- **Friends**: found by name, player ID or exact email, or added from the ranking; always with the other side's approval.
 
 ## Your character
 
@@ -83,24 +103,29 @@ so there are no image or audio assets in the game. Fonts come from Google Fonts.
 | `src/items.js` | The cosmetic inventory and what unlocks it, unit tested |
 | `src/attrs.js` | Attribute ranks and their effects, unit tested |
 | `src/rules.js` | The daily list, check-in locking, XP totals and mini versions, unit tested |
+| `src/tour.js` | The spotlight tutorial, unit tested |
+| `src/quest-help.js` | Suggests a quest's difficulty and attribute, unit tested |
 | `src/i18n.js`, `src/lang/` | Translations and language preference |
 | `src/sync.js` | Offline-friendly sync: logs merge per entry, the profile takes the newest version |
 | `src/store.js` | Access to the `saves` table |
-| `src/partner.js` | The Partner tab |
-| `src/share.js` | Decides what partners may receive (pure, unit tested) |
-| `src/social.js` | Access to the partner tables |
+| `src/partner.js` | The Social tab: friends, timeline and ranking |
+| `src/share.js` | Decides what friends and the ranking may receive (pure, unit tested) |
+| `src/social.js` | Access to the social tables |
 | `supabase/migrations/` | Schema and Row Level Security |
 
 A save is only readable and writable by its owner, enforced in the database by RLS.
-Partners never read saves. The app copies shared check-ins and reviews into separate tables, which
-accepted partners can read. In the database a shared check-in is final (only "resisted" can become
-"slipped"); the owner can hide a habit from partners but cannot rewrite it.
+Friends never read saves. The app copies shared check-ins, reviews and milestones into separate tables, which
+accepted friends can read. In the database a shared check-in is final (only "resisted" can become
+"slipped"); the owner can hide a habit from friends but cannot rewrite it.
+The ranking receives daily counts only, never habit names.
 The browser uses the *publishable key*, which is safe to be public.
 Never commit a secret or `service_role` key, and never put one in a `VITE_*` variable.
 
-Three functions are deliberately `security definer`, and the Supabase Security Advisor reports them as warnings:
-`delete_my_account()` and `clear_my_shared_data()` only remove the caller's rows, and `find_players()`
-returns just the ID and name of players who turned partners on (it compares emails but never returns them).
+Five callable functions are deliberately `security definer`, and the Supabase Security Advisor reports them as warnings:
+`delete_my_account()` and `clear_my_shared_data()` only touch the caller's rows; `find_players()`
+returns just the ID and name of players who turned Social on (it compares emails but never returns them);
+`report_day()` writes only the caller's daily counts, for today or yesterday; and `leaderboard()` shows the public
+fields of joined players to other joined players.
 
 ## Run locally
 
@@ -115,7 +140,7 @@ Add `http://localhost:5173` in Supabase under Authentication > URL Configuration
 ## Tests
 
 ```bash
-npm test          # check-in rules, sharing rules, sync logic, translations, sound definitions
+npm test          # check-in rules, sharing rules, sync logic, tutorial layout, quest help, translations, sounds
 npm run test:db   # RLS, needs an empty local Postgres server
 ```
 
@@ -139,9 +164,11 @@ Then add its button in `index.html` and its text in `public/privacy.html`.
 
 ## Limitations
 
-- XP is calculated in the browser, so it is not suited for a competitive leaderboard.
+- XP is calculated in the browser, so the ranking ignores XP and level and counts consistency only.
 - If the same profile is edited on two offline devices, profile fields take the newest version (habit lists are combined, and sharing follows the latest switch).
-- Check-ins are self-reported. The database keeps shared ones from being rewritten, but cannot know whether they are true.
-- Check-ins reach partners when the app is online; ones older than a week are not sent.
+- Check-ins are self-reported. The database keeps shared ones from being rewritten, but cannot know whether they are true,
+  so the ranking is a friendly one, not a competition with prizes.
+- Check-ins reach friends when the app is online; ones older than a week are not sent.
+- The ranking only accepts today and yesterday; days reported later than that do not count.
 - The free Vercel plan (Hobby) is for non-commercial use only. Upgrade before monetizing.
 - Free Supabase projects are paused after about a week without activity.

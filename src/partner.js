@@ -1,8 +1,8 @@
-/** The Partner tab: player profile, requests, timeline and reactions. Server access is in social.js. */
+/** The Social tab: player profile, friends, timeline, reactions and the leaderboard. Server access is in social.js. */
 import { t } from './i18n.js';
 import { play } from './audio.js';
 import { paintHero } from './stage/sprites.js';
-import { cleanName, isValidName, publication, sharedHabits } from './share.js';
+import { boardDays, cleanName, isValidName, parseFeat, publication, sharedHabits } from './share.js';
 import { normalizeLook } from './items.js';
 
 const EMOJI = { love: '❤️', break: '💔' };
@@ -17,6 +17,8 @@ export function createPartner({ social, ui, game }) {
   let status = 'idle', me = null, links = [], people = {}, feed = [];
   let view = null, query = '', results = null, nameDraft = null, busy = false;
   let published = '', timer = null, queue = Promise.resolve(), loading = Promise.resolve();
+  /* the leaderboard: rows, whether loading them failed, and the days already reported */
+  let ranks = null, ranksFailed = false, reported = '';
 
   const otherId = (link) => (link.requester === myId ? link.addressee : link.requester);
   const partners = () => links.filter((l) => l.status === 'accepted');
@@ -33,7 +35,8 @@ export function createPartner({ social, ui, game }) {
   }
   async function load() {
     if (status !== 'ready') { status = 'loading'; game.changed(); }
-    const before = JSON.stringify([status, me, links, people, feed]);
+    const snapshot = () => JSON.stringify([status, me, links, people, feed, ranks, ranksFailed]);
+    const before = snapshot();
     try {
       me = await social.profile();
       if (me) {
@@ -42,13 +45,19 @@ export function createPartner({ social, ui, game }) {
         game.adoptName(me.name);
         view ||= partners().length ? 'feed' : 'people';
       }
+      await loadRanks();
       status = 'ready';
     } catch (e) {
       warn(e);
       if (status !== 'ready') status = 'error';
     }
-    if (before !== JSON.stringify([status, me, links, people, feed])) game.changed();
+    if (before !== snapshot()) game.changed();
     if (me) publish();
+  }
+  /* a leaderboard that cannot be loaded must not take the rest of the tab with it */
+  async function loadRanks() {
+    if (!me?.board) { ranks = null; ranksFailed = false; return; }
+    try { ranks = await social.leaderboard(); ranksFailed = false; } catch (e) { warn(e); ranksFailed = true; }
   }
 
   /* send shared check-ins after the save itself is on the server */
@@ -61,6 +70,8 @@ export function createPartner({ social, ui, game }) {
     /* another device may have changed what is shared, so merge with the server first */
     await game.sync();
     if (!game.ready()) return;
+    /* nothing that happened before this moment is shown to friends */
+    if (!game.core().featsFrom) game.startFeats();
     const data = publication(game.core(), game.months(), game.today());
     const signature = JSON.stringify(data);
     if (signature !== published) {
@@ -72,6 +83,16 @@ export function createPartner({ social, ui, game }) {
     const level = game.level(), look = normalizeLook(game.core().look);
     const same = me.level === level && Object.entries(look).every(([k, v]) => me.look?.[k] === v);
     if (!same) me = await social.updateProfile({ level, look });
+    if (me.board) await report();
+  }
+  async function report() {
+    const days = boardDays(game.core(), game.months(), game.today());
+    const signature = JSON.stringify(days);
+    if (signature === reported) return;
+    for (const day of days) await social.reportDay(day);
+    reported = signature;
+    await loadRanks();
+    game.changed();
   }
 
   /* ---------- actions ---------- */
@@ -99,6 +120,7 @@ export function createPartner({ social, ui, game }) {
     view = 'people';
     play('confirm');
     toast(t('partner.activated'));
+    game.startFeats();
     game.adoptName(me.name);
     await refresh();
     game.changed();
@@ -114,6 +136,28 @@ export function createPartner({ social, ui, game }) {
     if (ok) { play(sound); if (message) toast(t(message)); }
     await refresh();
     game.changed();
+  }
+  async function join(on) {
+    const ok = await once(async () => { me = await social.updateProfile({ board: on }); });
+    if (!ok) { await refresh(); game.changed(); return; }
+    reported = '';
+    ranks = null;
+    play(on ? 'trophy' : 'cancel');
+    toast(t(on ? 'board.joined' : 'board.left'));
+    game.changed();
+    if (on) { await publish(); await loadRanks(); game.changed(); }
+  }
+  async function showFeats(on) {
+    if (on) { game.setFeats(true); play('confirm'); published = ''; return; }
+    /* switched off here first, so a publish that is waiting cannot put them back */
+    game.setFeats(false);
+    play('cancel');
+    queue = queue.then(() => social.hideMilestones()).then(() => {
+      published = '';
+      feed = feed.filter((i) => !(i.type === 'milestone' && i.user_id === myId));
+      game.changed();
+    }).catch((e) => { game.setFeats(true); failed(e); });
+    await queue;
   }
   async function react(target) {
     const [type, id, emoji] = target.split(':');
@@ -131,8 +175,11 @@ export function createPartner({ social, ui, game }) {
   }
   function act(action, id) {
     const link = links.find((l) => String(l.id) === id);
-    if (action === 'p-sub') { view = id; play('cursor'); game.changed(); }
-    else if (action === 'p-refresh') { play('cursor'); published = ''; refresh(); }
+    if (action === 'p-sub') { view = id; play('cursor'); game.changed(); if (id === 'board') refresh(); }
+    else if (action === 'p-refresh') { play('cursor'); published = ''; reported = ''; refresh(); }
+    else if (action === 'p-join') join(true);
+    else if (action === 'p-leave') ask(t('board.leaveAsk'), t('board.leave'), () => join(false));
+    else if (action === 'p-feats') showFeats(id === 'on');
     else if (action === 'p-copy') copyId();
     else if (action === 'p-add') change(() => social.request(id), 'confirm', 'partner.sent');
     else if (action === 'p-accept') change(() => social.accept(link.id), 'trophy', 'partner.accepted');
@@ -172,7 +219,14 @@ export function createPartner({ social, ui, game }) {
     }).join('')}</div>`;
   }
   function entry(item) {
-    const body = item.type === 'review'
+    let milestone = '';
+    if (item.type === 'milestone') {
+      const feat = parseFeat(item.kind, item.ref);
+      milestone = feat ? game.featText(feat) : '';
+      if (!milestone) return '';
+    }
+    const body = milestone ? `<div class="status feat"><b><span aria-hidden="true">✦</span> ${milestone}</b></div>`
+      : item.type === 'review'
       ? `<div class="status"><b>${t('partner.review')}</b>${['q1', 'q2', 'q3', 'q4'].filter((q) => item.answers?.[q])
         .map((q) => `<span>${t('log.' + q)}</span><p>${esc(String(item.answers[q]))}</p>`).join('')}</div>`
       : KIND_STYLE[item.kind]
@@ -197,6 +251,37 @@ export function createPartner({ social, ui, game }) {
           : `<span class="cue">${t('partner.waiting')}</span>`;
     return `<div class="line"><div class="name"><b>${esc(p.name)}</b><div class="cue">${esc(p.player_id)}</div></div>${action}</div>`;
   }
+  function standing(row) {
+    const mine = row.user_id === myId;
+    const link = links.find((l) => otherId(l) === row.user_id);
+    const action = mine ? ''
+      : !link ? btn('p-add', t('board.add'), 'gold sm', row.user_id)
+        : link.status === 'accepted' ? `<span class="cue">${t('partner.already')}</span>`
+          : link.addressee === myId ? btn('p-accept', t('partner.accept'), 'gold sm', String(link.id))
+            : `<span class="cue">${t('partner.waiting')}</span>`;
+    const place = +row.place;
+    return `<li class="line rank-row${mine ? ' own' : ''}"><b class="place${place <= 3 ? ' top' + place : ''}">${place}</b>${avatar(row.user_id)}
+    <div class="name"><b>${esc(mine ? `${row.name} (${t('partner.you')})` : row.name)}</b><div class="cue">${t('partner.level', { level: +row.level })} · ${t('board.days', { n: +row.days })}</div>${action ? `<div class="row">${action}</div>` : ''}</div>
+    <div class="points"><b>${game.num(+row.points, 1)}</b><span>${t('board.points')}</span></div></li>`;
+  }
+  const scoring = () => `<details class="card frame how"><summary>${t('board.how')}</summary><p class="sub">${t('board.howText')}</p></details>`;
+  function board() {
+    if (!me.board) {
+      return `<div class="card frame"><h3>${t('board.title')}</h3><p>${t('board.intro')}</p><p class="sub">${t('board.privacy')}</p>
+      <div class="row">${btn('p-join', t('board.join'), 'gold')}</div></div>${scoring()}`;
+    }
+    if (ranksFailed) return `<div class="empty frame"><p>${t('board.failed')}</p>${btn('p-refresh', t('btn.retry'), 'gold')}</div>`;
+    if (!ranks) return `<div class="empty frame">${t('load.busy')}</div>`;
+    return `<div><h3>${t('board.title')}</h3><p class="sub">${t('board.sub', { n: +ranks[0]?.players || ranks.length })}</p></div>
+    <ol class="ranks">${ranks.map(standing).join('')}</ol>${scoring()}
+    <div class="row">${btn('p-leave', t('board.leave'), 'ghost sm')}</div>`;
+  }
+  function feats() {
+    const on = game.core().showFeats !== false;
+    const choice = (id, label, pressed) => btn('p-feats', label, 'sm', id, `aria-pressed="${pressed}"`);
+    return `<div class="card frame"><h3>${t('feat.title')}</h3><p class="sub">${t('feat.help')}</p>
+    <div class="seg" role="group" aria-label="${t('feat.title')}">${choice('on', t('set.on'), on)}${choice('off', t('set.off'), !on)}</div></div>`;
+  }
   function managing() {
     const habits = sharedHabits(game.core().habits);
     return `<div class="card frame"><h3>${t('partner.myId')}</h3><div class="row"><b class="pid">${esc(me.player_id)}</b>${btn('p-copy', t('partner.copy'), 'sm')}</div><p class="sub">${esc(me.name)}</p></div>
@@ -206,7 +291,8 @@ export function createPartner({ social, ui, game }) {
     ${outgoing().length ? `<div class="card frame"><h3>${t('partner.outgoing')}</h3>${outgoing().map((l) => person(l.addressee, btn('p-cancel', t('partner.cancel'), 'ghost sm', String(l.id)))).join('')}</div>` : ''}
     <div class="card frame"><h3>${t('partner.sharing')}</h3>${habits.length ? habits.map(({ key, habit }) =>
     `<div class="line"><div class="name">${esc(habit.name)}${habit.archived ? `<div class="cue">${t('partner.deleted')}</div>` : ''}</div>${btn('p-stop', t('partner.stop'), 'ghost sm', key)}</div>`).join('')
-    : `<p class="sub">${t('partner.sharingNone')}</p>`}<p class="sub">${t('partner.reviewsShared')}</p></div>`;
+    : `<p class="sub">${t('partner.sharingNone')}</p>`}<p class="sub">${t('partner.reviewsShared')}</p></div>
+    ${feats()}`;
   }
   function activation() {
     const suggestion = nameDraft ?? cleanName(game.core().name);
@@ -233,6 +319,9 @@ export function createPartner({ social, ui, game }) {
         if (status === 'ready' && !me) return;
         await social.clear();
         published = '';
+        reported = '';
+        ranks = null;
+        if (me) me = { ...me, board: false };
         feed = feed.filter((i) => i.user_id !== myId);
       });
       queue = done.catch(() => {});
@@ -256,15 +345,15 @@ export function createPartner({ social, ui, game }) {
       if (!me) return activation();
       const tabButton = (id, label) => btn('p-sub', label, 'sm', id, `aria-pressed="${view === id}"`);
       return `<div class="head"><h2>${t('partner.title')}</h2>${btn('p-refresh', t('partner.refresh'), 'ghost sm')}</div>
-      <div class="seg">${tabButton('feed', t('partner.timeline'))}${tabButton('people', t('partner.people', { n: partners().length }))}</div>
-      ${requests()}${view === 'feed' ? timeline() : managing()}`;
+      <div class="seg">${tabButton('feed', t('partner.timeline'))}${tabButton('board', t('board.tab'))}${tabButton('people', t('partner.people', { n: partners().length }))}</div>
+      ${requests()}${view === 'feed' ? timeline() : view === 'board' ? board() : managing()}`;
     },
     /** Draws the little characters after the HTML is on screen. */
     paint(root) {
       root.querySelectorAll('canvas[data-player]').forEach((canvas) => {
         const id = canvas.dataset.player;
         /* other players' looks are repaired by the painter, so anything odd falls back to the plain start */
-        paintHero(canvas, id === myId ? game.core().look : people[id]?.look);
+        paintHero(canvas, id === myId ? game.core().look : people[id]?.look || ranks?.find((r) => r.user_id === id)?.look);
       });
     },
   };

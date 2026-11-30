@@ -11,6 +11,9 @@ import {
 import { ATTR_KEYS, RANKS, auraOf, checkInExtras, health, nextUpgrade, perksOf, rankOf, rankProgress, shieldsUsed, strike, goldBonus } from './attrs.js';
 import { ATTACKS, GENDERS, ITEMS, SLOTS, WEAPONS, bestLook, canWear, itemsIn, keyOf, normalizeLook, statsOf, unlisted, unlocked } from './items.js';
 import { createPartner } from './partner.js';
+import { createTour } from './tour.js';
+import { addFeats } from './share.js';
+import { DIFF_QUESTIONS, LOOKBACK, observed, suggestAttr, suggestDiff } from './quest-help.js';
 
 /* ===== DATA ===== */
 const ATTR={vit:{c:'#e2606a',i:'heart'},ilm:{c:'#69b7e8',i:'book'},fok:{c:'#e8b95a',i:'bolt'},jiw:{c:'#b99ae6',i:'leaf'},kar:{c:'#9fd68a',i:'sword'}};
@@ -40,15 +43,16 @@ const addDays=(k,n)=>{const d=toDate(k);d.setDate(d.getDate()+n);return key(d)};
 const fmtDate=k=>toDate(k).toLocaleDateString(locale(),{day:'numeric',month:'short'});
 const num=(n,d=2)=>n.toLocaleString(locale(),{minimumFractionDigits:d,maximumFractionDigits:d});
 
-const blankCore=()=>({u:0,born:Date.now(),resetAt:0,onboarded:false,start:'',name:'',identity:'',contract:'',look:{skin:1,hair:0,shirt:0},sound:true,volume:2,habits:[],rewards:[],buys:[],reviews:[],seen:[],owned:[]});
+const blankCore=()=>({u:0,born:Date.now(),resetAt:0,onboarded:false,start:'',name:'',identity:'',contract:'',look:{skin:1,hair:0,shirt:0},sound:true,volume:2,habits:[],rewards:[],buys:[],reviews:[],seen:[],owned:[],feats:[],showFeats:true,featsFrom:0,featsAt:0,toured:0});
 /* S.core = profile and habits; S.months['2026-11'] = {u, days:{date:{habitId:{s,xp,v}}}} */
 let S={core:blankCore(),months:{}};
 let LS='atomic-quest-v1';
-let account=null,partner=null; /* set by startGame */
+let account=null,partner=null,tour=null; /* set by startGame */
 function normalize(raw){
   const c=Object.assign(blankCore(),raw&&raw.core);
-  ['habits','rewards','buys','reviews','seen','owned'].forEach(f=>{if(!Array.isArray(c[f]))c[f]=[]});
+  ['habits','rewards','buys','reviews','seen','owned','feats'].forEach(f=>{if(!Array.isArray(c[f]))c[f]=[]});
   c.look=Object.assign({skin:1,hair:0,shirt:0},c.look);
+  c.feats=c.feats.filter(f=>f&&typeof f.k==='string'&&typeof f.ref==='string');
   c.volume=[1,2,3].includes(c.volume)?c.volume:2;
   c.habits=c.habits.filter(h=>h&&/^[\w-]+$/.test(h.id)).map(h=>Object.assign(h,{k:['good','bad','neutral'].includes(h.k)?h.k:'neutral',attr:ATTR[h.attr]?h.attr:'fok',diff:DIFF[h.diff]?+h.diff:2},miniFields(h),{past:Array.isArray(h.past)?h.past.filter(p=>p&&DIFF[p.diff]):undefined}));
   c.rewards=c.rewards.filter(r=>r&&/^[\w-]+$/.test(r.id)).map(r=>({id:r.id,name:String(r.name),price:Math.max(0,+r.price||0)}));
@@ -65,7 +69,7 @@ function onCloudStatus(st){
   const hasCache=S.core.onboarded;
   if(st==='cloud')partner?.refresh();
   if(!booted){
-    if(st==='cloud'||hasCache){booted=true;render();maybeOnboard();if(st==='error')toast(t('toast.offline'));}
+    if(st==='cloud'||hasCache){booted=true;render();maybeOnboard();maybeTour();if(st==='error')toast(t('toast.offline'));}
     else renderView();
   }else if(tab==='hero')renderView();
 }
@@ -73,7 +77,9 @@ function onCloudData(){saveLocal();
   if(booted){render();
     /* the character may have been made on another device in the meantime */
     if((modalKind==='onboard'&&S.core.onboarded)||(modalKind==='character'&&S.core.look.g))closeModal();
-    if(!modalKind)maybeOnboard();}
+    /* the tour may already have been seen on another device */
+    if(tour.isFirstVisit()&&S.core.toured)tour.end(false,false);
+    if(!modalKind&&!tour.isOpen()){maybeOnboard();maybeTour();}}
   partner?.changed();}
 function touchCore(){S.core.u=Date.now();saveLocal();Cloud.mark('core');partner?.changed();}
 function touchMonth(m){S.months[m].u=Date.now();saveLocal();Cloud.mark('log-'+m);partner?.changed();}
@@ -177,6 +183,14 @@ const ACH=[
  ['lv20','crown',r=>r.level,20],
  ['p120','leaf',r=>Math.floor(r.power*100),120]];
 
+/* a milestone (see share.js) in words, for the timeline */
+function featText(f){
+  if(f.kind==='level')return t('feat.level',{level:f.level});
+  if(f.kind==='trophy')return ACH.some(a=>a[0]===f.id)?t('feat.trophy',{name:t(`ach.${f.id}.name`)}):'';
+  if(f.kind==='item')return t(f.slot==='t'?'feat.weapon':'feat.item',{name:partName(f.slot,f.value)});
+  return t('feat.rank',{attr:t('attr.'+f.attr),rank:RANKS[f.rank]});
+}
+
 /* ===== EFFECTS ===== */
 function floatText(text,color,where,cls=''){
   const el=document.createElement('span');el.className=('float '+cls).trim();el.textContent=text;el.style.color=color;
@@ -205,7 +219,7 @@ let reward=null,celebration=null;
 function celebrate(){
   if(!reward)return;
   /* it waits if another window is open, so it never swallows a question */
-  if(modalKind&&modalKind!=='level'){celebration=setTimeout(celebrate,500);return;}
+  if((modalKind&&modalKind!=='level')||tour?.isOpen()){celebration=setTimeout(celebrate,500);return;}
   const{from,items}=reward,up=from!==null;
   if(up)World.play('level');
   openModal('level',`<div class="levelup"><h2>${t(up?'level.title':'item.title')}</h2>
@@ -223,7 +237,9 @@ function afterChange(before,busy=0){
   /* players who have not made their character yet get their items when they do */
   const items=S.core.look.g?claimItems():[];
   S.core.seen.push(...fresh.map(a=>a[0]));
-  if(fresh.length||items.length)touchCore();
+  const noted=addFeats(S.core,[...(levelUp?[['level',R.level]]:[]),...ranked.map(k=>['rank',`${k}:${rankOf(R.attr[k])}`]),
+    ...fresh.map(a=>['trophy',a[0]]),...items.map(i=>['item',i.key])],key());
+  if(fresh.length||items.length||noted)touchCore();
   if(fresh.length)setTimeout(()=>toast(t('toast.achievement',{names:fresh.map(a=>t(`ach.${a[0]}.name`)).join(', ')})),500);
   if(fresh.length||items.length)play('trophy',levelUp?levelAt+duration('level')+.1:Math.max(.5,busy+.08));
   render();
@@ -316,6 +332,7 @@ function renderNav(){
   paintIcons($('#nav'));
 }
 const langSwitch=()=>`<div class="seg lang" role="group" aria-label="${t('lang.label')}">${LANGS.map(l=>`<button type="button" class="btn sm" lang="${l}" data-lang="${l}" aria-pressed="${getLang()===l}">${l.toUpperCase()}</button>`).join('')}</div>`;
+const helpButton=()=>`<button type="button" class="tool help" id="helpBtn" data-act="tour" aria-label="${t('tour.openLabel')}" title="${t('tour.openLabel')}"><b aria-hidden="true">?</b><span aria-hidden="true">${t('tour.open')}</span></button>`;
 const soundToggle=()=>{const label=t(S.core.sound?'sound.mute':'sound.unmute');return`<button type="button" class="tool" data-act="sound" aria-label="${label}" title="${label}"><canvas data-icon="${S.core.sound?'sound':'mute'}"></canvas></button>`};
 function render(){
   R=compute();
@@ -328,8 +345,8 @@ function render(){
   <div class="barrow"><span>XP</span><div class="bar"><i style="width:${R.inLv/R.need*100}%"></i></div><span>${R.inLv}/${R.need}</span></div>
   <div class="barrow"><span>HP</span><div class="bar" style="--c:var(--bad)"><i style="width:${R.hp/R.perks.maxHp*100}%"></i></div><span>${R.hp}/${R.perks.maxHp}</span></div>
   <div class="chips">${R.tired?`<span class="tired">${t('hud.tired')}</span>`:''}${R.perks.shields?`<span class="guard">${t('hud.shield',{n:R.shields,max:R.perks.shields})}</span>`:''}<span class="streak">${t('hud.streak',{n:R.streak})}</span><span class="power">1% ${num(R.power)}×</span><span class="gold">${R.gold} gold</span></div>`;
-  tools.innerHTML=soundToggle()+langSwitch();paintIcons(tools);
-  if(held)tools.querySelector(held.dataset.lang?`[data-lang="${held.dataset.lang}"]`:'[data-act="sound"]')?.focus({preventScroll:true});
+  tools.innerHTML=helpButton()+soundToggle()+langSwitch();paintIcons(tools);
+  if(held)tools.querySelector(held.dataset.lang?`[data-lang="${held.dataset.lang}"]`:`[data-act="${held.dataset.act}"]`)?.focus({preventScroll:true});
   [...$('#nav').children].forEach(b=>{if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   renderView();
 }
@@ -358,10 +375,14 @@ function renderView(){
 }
 const btn=(act,label,cls='',id='',extra='')=>`<button type="button" class="btn ${cls}" data-act="${act}" ${id?`data-id="${esc(id)}"`:''} ${extra}>${label}</button>`;
 const lawChips=h=>`<div class="laws">${lawsOf(h).map(([n,on])=>`<span class="law ${on?'on':''}" title="${t(on?'law.on':'law.off')}">${t('law.'+n)}</span>`).join('')}</div>`;
+/* how often a quest was done in the last full days, once it has been on the list that long */
+function recent(h){
+  if(!activeOn(h,addDays(key(),-LOOKBACK)))return null;let n=0;for(let i=1;i<=LOOKBACK;i++)if(isDone(entry(addDays(key(),-i),h.id)))n++;
+  return n;
+}
 function hint(h){
-  if(!activeOn(h,addDays(key(),-13)))return'';let n=0;for(let i=1;i<=14;i++)if(isDone(entry(addDays(key(),-i),h.id)))n++;
-  if(n>=12&&h.diff<3)return t('hint.raise');
-  if(n<=4)return t('hint.shrink');return'';
+  const n=recent(h);if(n===null)return'';const now=observed(n);
+  return now==='right'?'':t(now==='easy'?'hint.raise':'hint.shrink',{done:n,days:LOOKBACK});
 }
 const sharedCue=h=>seenByPartners(h)?`<br><span class="shared">${t('card.shared')}</span>`:'';
 /* a record that leaves the list tonight cannot be edited; say what happens to it instead */
@@ -378,7 +399,7 @@ function questCard(h,day){
   const actions=e?lockNote(day,'✓ '+t(e.s==='mini'?'quest.miniXp':'quest.doneXp',{xp:+e.xp}),'good')
     :superseded(h,dayLog(day))?lockNote(day,t('lock.renamed'),'')
     :`<div class="row">${btn('full',t('quest.done',{xp:xpFor(h,'full',day)}),'gold',h.id)}${btn('mini',t('quest.mini',{xp:xpFor(h,'mini',day)}),'',h.id)}</div>`;
-  return`<article class="card frame ${e?'done':''}"><div class="top"><canvas data-icon="${ATTR[h.attr].i}"></canvas><div><h3>${esc(h.name)}</h3>
+  return`<article class="card frame ${e?'done':''}" data-card="quest"><div class="top"><canvas data-icon="${ATTR[h.attr].i}"></canvas><div><h3>${esc(h.name)}</h3>
   <div class="cue">${t('attr.'+h.attr)} · ${diffCue(h,day)}${st?' · '+t('quest.streak',{n:st}):''}${cue?'<br>'+esc(cue):''}${hasMini(h)?'<br>'+t('quest.two',{text:esc(miniOf(h))}):''}${sharedCue(h)}${leavingCue(h,day)}</div></div>${cardTools(h)}</div>
   ${lawChips(h)}
   ${actions}
@@ -392,7 +413,7 @@ function foeCard(h,day){
     :e?(e.sh?lockNote(day,'⛨ '+t('foe.shielded'),'shield'):lockNote(day,'✕ '+t('foe.slip'),'bad'))
     :superseded(h,dayLog(day))?lockNote(day,t('lock.renamed'),'')
     :`<div class="row">${btn('resist',t('foe.resist'),'gold',h.id)}${btn('slip',t('foe.slip'),'',h.id)}</div>`;
-  return`<article class="card frame ${e?(e.s==='slip'?(e.sh?'':'slip'):'done'):''}"><div class="top"><canvas class="beast" data-foe="${foeArt(i+f.kills)}"></canvas><div><h3>${esc(h.name)}</h3>
+  return`<article class="card frame ${e?(e.s==='slip'?(e.sh?'':'slip'):'done'):''}" data-card="foe"><div class="top"><canvas class="beast" data-foe="${foeArt(i+f.kills)}"></canvas><div><h3>${esc(h.name)}</h3>
   <div class="cue">${t('foe.status',{hp:f.hp,max:FOE_MAX,kills:f.kills})}${plan.length?'<br>'+t('foe.moves',{text:plan.map(esc).join('; ')}):''}${sharedCue(h)}${leavingCue(h,day)}</div></div>${cardTools(h)}</div>
   <div class="bar" style="--c:var(--bad)"><i style="width:${f.hp/FOE_MAX*100}%"></i></div>${lawChips(h)}
   ${actions}</article>`;
@@ -418,7 +439,7 @@ let invSlot='w';
 function inventory(){
   const have=owned(),got=ITEMS.filter(i=>have.has(i.key)).length;
   const tab=slot=>`<button type="button" role="tab" id="inv_${slot}" data-act="inv" data-id="${slot}" aria-controls="invPanel" aria-selected="${slot===invSlot}" tabindex="${slot===invSlot?0:-1}">${t('slot.'+slot)}</button>`;
-  return`<div class="card frame"><div class="head"><h3>${t('hero.inventory')}</h3><span class="sub">${t('item.count',{got,total:ITEMS.length})}</span></div>
+  return`<div class="card frame" data-card="inventory"><div class="head"><h3>${t('hero.inventory')}</h3><span class="sub">${t('item.count',{got,total:ITEMS.length})}</span></div>
   <div class="invtabs" role="tablist" aria-label="${t('hero.inventory')}">${INV_TABS.map(tab).join('')}</div>
   <div class="items" id="invPanel" role="tabpanel" aria-labelledby="inv_${invSlot}">${choicesIn(invSlot).map(id=>itemTile(invSlot,id,`it_${invSlot}_${id||'none'}`)).join('')}</div>
   <p class="sub">${t('item.help')}</p></div>`;
@@ -436,7 +457,7 @@ function attributes(){
     <div><div class="attr-head"><span>${t('attr.'+k)}${aura?` <em>✦ ${t('attr.aura')}</em>`:''}</span><small>${xp} XP</small></div>
     <div class="bar"><i style="width:${rankProgress(xp)*100}%"></i></div><p class="perk">${perkText(k,R.perks[PERK_OF[k]])}</p>
     <p class="next">${next?t('attr.next',{rank:RANKS[next.rank],left:next.left,perk:perkText(k,next.value)}):t('attr.max')}</p></div></div>`;};
-  return`<div class="card frame"><h3>${t('hero.attributes')}</h3><p class="sub">${t('attr.help')}</p>${ATTR_KEYS.map(row).join('')}</div>`;
+  return`<div class="card frame" data-card="attributes"><h3>${t('hero.attributes')}</h3><p class="sub">${t('attr.help')}</p>${ATTR_KEYS.map(row).join('')}</div>`;
 }
 const VIEWS={
 quest(){
@@ -467,7 +488,7 @@ hero(){
   const setting=(label,control)=>`<div class="setting"><span>${label}</span>${control}</div>`;
   const volumes=[1,2,3].map(v=>btn('volume',t('set.vol'+v),'sm',String(v),`aria-pressed="${c.volume===v}"${c.sound?'':' disabled'}`)).join('');
   return`<div class="head"><h2>${t('hero.title')}</h2>${btn('profile',t('hero.editId'),'sm')}</div>
-  <div class="card frame"><canvas id="avatar" class="avatar" width="64" height="68"${R.aura?` style="--aura:${ATTR[R.aura.key].c}"`:''}></canvas><h3 style="text-align:center">${esc(c.name||'Hero')} · ${t('title.'+R.title)}</h3>
+  <div class="card frame" data-card="identity"><canvas id="avatar" class="avatar" width="64" height="68"${R.aura?` style="--aura:${ATTR[R.aura.key].c}"`:''}></canvas><h3 style="text-align:center">${esc(c.name||'Hero')} · ${t('title.'+R.title)}</h3>
   <p style="text-align:center">${t('hero.iam',{identity:esc(c.identity||t('hero.defaultId'))})}</p><p class="sub" style="text-align:center">${t('hero.votes',{done:R.done,best:R.best})}</p>
   ${partner.active()?`<div class="row" style="justify-content:center"><b class="pid">${t('hero.playerId',{id:esc(partner.playerId())})}</b>${btn('p-copy',t('partner.copy'),'ghost sm')}</div>`:`<p class="sub" style="text-align:center">${t('hero.noId')}</p>`}</div>
   ${inventory()}
@@ -476,7 +497,7 @@ hero(){
   ${votes.length?`<div class="card frame"><h3>${t('hero.perHabit')}</h3>${votes.map(h=>`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span style="min-width:0;overflow-wrap:anywhere">${esc(h.name)}</span><b style="font-family:var(--fl)">${R.votes[h.id]||0}</b></div>`).join('')}</div>`:''}
   <div class="card frame"><h3>${t('hero.contract')}</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${c.contract?esc(c.contract):`<span class="sub">${t('hero.noContract')}</span>`}</p><div class="row">${btn('p-open',t('hero.openPartner'),'gold sm')}</div></div>
   <div class="card frame"><h3>${t('hero.settings')}</h3>${setting(t('lang.label'),langSwitch())}${setting(t('set.graphics'),`<div class="seg">${['full','light'].map(q=>btn('gfx',t('set.gfx.'+q),'sm',q,`aria-pressed="${World.lite()===(q==='light')}"`)).join('')}</div>`)}${setting(t('set.sound'),`<div class="seg">${btn('sound',t(c.sound?'set.on':'set.off'),'sm','',`aria-pressed="${c.sound}"`)}</div>`)}${setting(t('set.volume'),`<div class="seg">${volumes}</div>`)}
-  <p class="sub">${t('sync.'+Cloud.status)}</p><div class="row">${btn('export',t('set.export'),'sm')}${btn('import',t('set.import'),'sm')}${btn('guide',t('set.guide'),'ghost sm')}${btn('reset',t('set.reset'),'ghost sm')}</div></div>
+  <p class="sub">${t('sync.'+Cloud.status)}</p><div class="row">${btn('export',t('set.export'),'sm')}${btn('import',t('set.import'),'sm')}${btn('tour',t('set.guide'),'ghost sm')}${btn('reset',t('set.reset'),'ghost sm')}</div></div>
   <div class="card frame"><h3>${t('hero.account')}</h3><p style="overflow-wrap:anywhere">${esc(account.email)}</p><div class="row">${btn('logout',t('btn.logout'),'sm')}${btn('delAccount',t('hero.delAccount'),'ghost sm')}</div><p class="sub"><a href="/privacy.html" style="color:var(--xp)">${t('hero.privacy')}</a></p></div>
   <div class="card frame"><h3>${t('credit.title')}</h3><p class="credit"><span>${t('credit.story')}</span> <a href="https://x.com/0xDuraku" target="_blank" rel="noopener noreferrer">${t('credit.follow')}</a></p><p class="sub">${t('login.credit')}</p></div>`;
 },
@@ -548,11 +569,12 @@ function habitForm(h){
   <label>${t('habit.rating')}<select id="f_k" name="k">${Object.keys(MARK).map(k=>`<option value="${k}" ${h.k===k?'selected':''}>${t('habit.'+k)}</option>`).join('')}</select></label>
   <label>${t('habit.when')}<select id="f_when" name="when"><option value="any">${t('habit.whenAny')}</option><option value="set" ${h.time?'selected':''}>${t('habit.whenSet')}</option></select></label>
   <label data-when="set">${t('habit.time')}<input id="f_time" name="time" type="time" value="${esc(h.time||'')}"></label>
-  <div data-for="good bad"><label>${t('habit.attr')}<select id="f_attr" name="attr">${opt(ATTR,'attr.',h.attr||'fok')}</select></label></div>
+  ${attrPicker(h)}
   <div data-for="good bad" class="sharebox"><label class="pick"><input type="checkbox" id="f_share" name="share" ${h.share?'checked':''}><span>${t('habit.share')}</span></label><p class="sub">${t(partner.active()?'habit.shareHelp':'habit.shareOff')}</p></div>
   ${startDay()===key()?'':`<p class="sub">${t(h.id?'habit.tomorrowEdit':'habit.tomorrowNew')}</p>`}
   <fieldset data-for="good"><legend>${t('habit.laws')}</legend>
-  <label>${t('habit.diff')}<select id="f_diff" name="diff">${opt(DIFF,'diff.',h.diff||2)}</select></label>
+  <label>${t('habit.diff')}<select id="f_diff" name="diff">${opt(DIFF,'diff.',h.diff||2)}</select><small>${t('habit.diffHelp',{a:DIFF[1].xp,b:DIFF[2].xp,c:DIFF[3].xp})}</small></label>
+  ${difficultyHelp(h)}
   ${field('stack',h.stack,t('habit.stackHelp'))}${field('place',h.place)}
   ${field('bundle',h.bundle)}
   <label>${t('habit.miniType')}<select id="f_miniType" name="miniType">${MINI_TYPES.map(m=>`<option value="${m}" ${miniFields(h).miniType===m?'selected':''}>${t('habit.miniType.'+m)}</option>`).join('')}</select><small>${t('habit.miniHelp')}</small></label>
@@ -563,7 +585,44 @@ function habitForm(h){
   ${field('joy',h.joy)}</fieldset>
   <fieldset data-for="bad"><legend>${t('habit.inverse')}</legend>${field('inv',h.inv)}${field('unattr',h.unattr)}${field('hard',h.hard)}${field('cost',h.cost)}</fieldset>
   <div class="row"><button class="btn gold">${t('btn.save')}</button>${btn('close',t('btn.cancel'),'ghost')}${h.id?btn('archive',t('btn.delete'),'ghost',h.id):''}</div></form>`);
-  syncForm();
+  paintIcons($('#modalBox'));
+  /* a new habit follows the name until the player picks an attribute */
+  const form=$('#modalBox form');if(h.id)form.dataset.picked='1';
+  syncForm();showAttr();
+}
+/* ===== HELP WITH THE TWO HARD CHOICES ===== which attribute, and how challenging */
+function attrPicker(h){
+  const cur=ATTR[h.attr]?h.attr:'fok';
+  return`<fieldset class="attrpick" data-for="good bad"><legend>${t('habit.attr')}</legend>
+  <p class="sub"><span data-for="good">${t('habit.attrAsk')}</span><span data-for="bad">${t('habit.attrAskBad')}</span></p>
+  <div class="attrs">${ATTR_KEYS.map(k=>`<label style="--c:${ATTR[k].c}"><input type="radio" id="f_attr_${k}" name="attr" value="${k}"${cur===k?' checked':''}><canvas data-icon="${ATTR[k].i}"></canvas><span>${t('attr.'+k)}</span></label>`).join('')}</div>
+  <p class="sub" id="attrAbout" aria-live="polite"></p><p class="guess" id="attrGuess" hidden></p></fieldset>`;
+}
+function showAttr(){
+  const about=$('#attrAbout'),k=$('#modalBox input[name="attr"]:checked')?.value;if(about&&k)about.textContent=t('attrHelp.'+k);
+}
+function guessAttr(){
+  const form=$('#modalBox form[data-form="habit"]');if(!form||form.dataset.picked)return;
+  const k=suggestAttr($('#f_name').value),note=$('#attrGuess');
+  $('#f_attr_'+(k||'fok')).checked=true;note.hidden=!k;if(k)note.textContent=t('habit.attrGuess',{name:t('attr.'+k)});
+  showAttr();
+}
+function difficultyHelp(h){
+  const n=h.id?recent(h):null;
+  const question=q=>`<label>${t('fit.'+q)}<select id="f_fit_${q}" data-fit="${q}"><option value="">${t('fit.pick')}</option>${[0,1,2].map(v=>`<option value="${v}">${t(`fit.${q}.${v}`)}</option>`).join('')}</select></label>`;
+  return`${n===null?'':`<p class="fitdata">${t('fit.data.'+observed(n),{done:n,days:LOOKBACK})}</p>`}
+  <details class="fit"><summary>${t('fit.open')}</summary><div><p class="sub">${t('fit.intro')}</p>${DIFF_QUESTIONS.map(question).join('')}
+  <p class="guess" id="fitResult" aria-live="polite" hidden></p>${btn('fitUse',t('fit.use'),'gold sm','','id="fitUse" hidden')}</div></details>`;
+}
+const fitAnswer=()=>suggestDiff(Object.fromEntries(DIFF_QUESTIONS.map(q=>[q,$('#f_fit_'+q).value])));
+function showFit(){
+  const result=fitAnswer();
+  $('#fitResult').hidden=$('#fitUse').hidden=!result;
+  if(result)$('#fitResult').textContent=t(result.shrink?'fit.shrink':'fit.result',{name:t('diff.'+result.diff),xp:DIFF[result.diff].xp});
+}
+function useFit(){
+  const result=fitAnswer();if(!result)return;
+  $('#f_diff').value=result.diff;play('confirm');$('#fitResult').textContent=t('fit.used',{name:t('diff.'+result.diff)});$('#fitUse').hidden=true;
 }
 function syncForm(){const k=$('#f_k')?.value,when=$('#f_when')?.value,mini=$('#f_miniType')?.value;
   $('#modalBox').querySelectorAll('[data-mini]').forEach(el=>el.hidden=!el.dataset.mini.split(' ').includes(mini));
@@ -604,7 +663,22 @@ function characterForm(){
 }
 const normalizeChoice=d=>{const look=normalizeLook(d);return{g:look.g,w:look.w};};
 function maybeOnboard(){if(!S.core.onboarded)onboard();else if(!S.core.look.g)characterForm();}
-function guide(){openModal('guide',`<h2>${t('guide.title')}</h2>${[1,2,3,4,5,6].map(i=>`<p><b>${t(`guide.${i}t`)}</b> ${t(`guide.${i}`)}</p>`).join('')}${btn('close',t('guide.ok'),'gold')}`);}
+
+/* ===== TUTORIAL ===== (the steps live in tour.js) */
+/* the first visit gets it once; the player can come back to it with the button in the scene */
+let tourOffered=false;
+function maybeTour(){
+  if(tourOffered||modalKind||!booted||!S.core.onboarded||!S.core.look.g||S.core.toured)return;
+  tourOffered=true;tour.start();
+}
+const tourRows=rows=>`<ul class="tour-rows">${rows.map(([mark,name,text])=>`<li>${mark}<div><b>${name}</b><span>${text}</span></div></li>`).join('')}</ul>`;
+function tourExtra(id){
+  if(id==='laws')return tourRows(['clear','attractive','easy','satisfying'].map((law,i)=>[`<i>${i+1}</i>`,t('law.'+law),t('tour.law.'+law)]));
+  if(id==='book')return`<div class="tour-book"><canvas data-icon="book"></canvas><div><b>Atomic Habits</b><span>James Clear</span></div></div>`;
+  if(id==='difficulty')return tourRows([1,2,3].map(d=>[`<i>${DIFF[d].xp}</i>`,t('diff.'+d),t('tour.diff.'+d)]));
+  if(id==='attribute')return tourRows(ATTR_KEYS.map(k=>[`<canvas data-icon="${ATTR[k].i}"></canvas>`,t('attr.'+k),t('attrHelp.'+k)]));
+  return'';
+}
 
 /* ===== BACKUP ===== */
 function clearCache(){try{localStorage.removeItem(LS);}catch(e){}}
@@ -675,12 +749,13 @@ document.addEventListener('click',ev=>{
   else if(a==='sound'){c.sound=!c.sound;touchCore();render();play('confirm');}
   else if(a==='volume'){c.volume=+id;touchCore();render();play('confirm');}
   else if(a==='gfx'){World.setQuality(id);play('confirm');renderView();}
-  else if(a==='guide')guide();
+  else if(a==='tour'){tour.menu();play('open');}
+  else if(a==='fitUse')useFit();
   else if(a==='export')exportData();
   else if(a==='import')importData();
   else if(a==='reset')ask(t('confirm.reset'),t('confirm.resetYes'),async()=>{
     try{await partner.clear();}catch(e){play('error');toast(t('partner.failed'));return;}
-    play('cancel');reward=null;const old=Object.keys(S.months);S={core:blankCore(),months:{}};S.core.resetAt=Date.now();touchCore();old.forEach(m=>Cloud.mark('log-'+m));tab='quest';render();onboard();});
+    play('cancel');reward=null;tourOffered=false;const old=Object.keys(S.months);S={core:blankCore(),months:{}};S.core.resetAt=Date.now();touchCore();old.forEach(m=>Cloud.mark('log-'+m));tab='quest';render();onboard();});
   else if(a==='buy'){const r=c.rewards.find(x=>x.id===id);if(r&&R.gold>=r.price)ask(t('confirm.buy',{name:r.name,price:r.price}),t('shop.redeem'),()=>{S.core.buys.push({d:key(),name:r.name,price:r.price});touchCore();play('coin');toast(t('toast.enjoy',{name:r.name}));afterChange(null,duration('coin'));});}
   else if(a==='delReward')ask(t('confirm.delReward'),t('btn.delete'),()=>{S.core.rewards=S.core.rewards.filter(x=>x.id!==id);touchCore();play('cancel');renderView();});
 });
@@ -696,9 +771,10 @@ document.addEventListener('submit',async ev=>{
     const c=S.core;c.name=d.name;c.identity=d.identity;c.onboarded=true;c.start=key();
     c.look=normalizeLook({...c.look,g:d.g,o:d.o,w:d.w});
     STARTERS.forEach((s,i)=>{if(d['st'+i])addHabit(c.habits,{k:s.k,attr:s.attr,diff:s.diff||2,...miniFields(s.mini||{}),...Object.fromEntries(s.text.map(x=>[x,t(`starter.${s.id}.${x}`)]))},{id:uid()+i,today:key(),start:key()});});
-    touchCore();closeModal();tab='quest';play('start');World.play('level');afterChange(null,duration('start'));toast(t('toast.started'));
+    touchCore();closeModal();tab='quest';play('start');World.play('level');afterChange(null,duration('start'));
+    if(c.toured)toast(t('toast.started'));else maybeTour();
   }else if(kind==='character'){
-    c.look={...bestLook(c.look,owned()),...normalizeChoice(d)};claimItems();touchCore();closeModal();play('start');World.play('level');render();
+    c.look={...bestLook(c.look,owned()),...normalizeChoice(d)};claimItems();touchCore();closeModal();play('start');World.play('level');render();maybeTour();
   }else if(kind==='habit'){
     if(!d.name)return reject('toast.noName');d.diff=+d.diff;if(d.when!=='set')d.time='';delete d.when;
     const old=c.habits.find(x=>x.id===f.dataset.id);
@@ -716,10 +792,13 @@ document.addEventListener('submit',async ev=>{
 document.addEventListener('input',ev=>{
   if(ev.target.dataset.draft)reviewDraft[ev.target.name]=ev.target.value;
   if(ev.target.dataset.pdraft)partner.draft(ev.target.dataset.pdraft,ev.target.value);
+  if(ev.target.id==='f_name')guessAttr();
 });
 document.addEventListener('change',ev=>{
   if(['f_k','f_when','f_miniType'].includes(ev.target.id))syncForm();
-  if(ev.target.type==='radio')paintPicker();
+  if(ev.target.name==='attr'){ev.target.form.dataset.picked='1';$('#attrGuess').hidden=true;showAttr();}
+  else if(ev.target.type==='radio')paintPicker();
+  if(ev.target.dataset.fit)showFit();
   if(ev.target.id==='bkFile'&&ev.target.files[0]){const r=new FileReader();r.onload=()=>applyBackup(String(r.result));r.readAsText(ev.target.files[0]);}
 });
 /* arrow keys move between the inventory tabs */
@@ -737,6 +816,7 @@ function changeLanguage(){
   if(modalKind==='character')keepFields($('#modalBox'),characterForm);
   if(modalKind==='onboard'||modalKind==='character')paintPicker();
   if(timer)renderTimer();
+  tour.refresh();
 }
 export function startGame(opts){
   account=opts.account;LS='atomic-quest-v1:'+account.id;
@@ -747,7 +827,15 @@ export function startGame(opts){
     async sync(){await Cloud.pull();await Cloud.flush();},
     changed(){if(!booted)return;renderNav();if(tab==='partner'||tab==='hero')renderView();},
     adoptName(name){if(S.core.onboarded&&S.core.name!==name){S.core.name=name;touchCore();render();}},
+    featText,num,
+    startFeats(){S.core.featsFrom=Date.now();touchCore();},
+    setFeats(on){S.core.showFeats=on;S.core.featsAt=Date.now();if(on)S.core.featsFrom=S.core.featsAt;touchCore();renderView();},
     stopSharing(root){S.core.habits.filter(h=>rootOf(h)===root).forEach(h=>Object.assign(h,{share:'',shareAt:Date.now()}));touchCore();render();}
+  }});
+  tour=createTour({t,game:{
+    tab:()=>tab,openTab(id){tab=id;if(id==='partner')partner.refresh();render();scrollTo(0,0);},
+    extra:tourExtra,paint:paintIcons,langSwitch,name:()=>esc(S.core.name||'Hero'),play,
+    onEnd(){if(!S.core.toured){S.core.toured=1;touchCore();}}
   }});
   renderNav();
   onLangChange(changeLanguage);

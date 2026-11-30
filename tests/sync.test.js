@@ -147,3 +147,14 @@ test('items and the character are never lost to a newer save from another device
   const changed = { born: 1, u: 30, habits: [], look: { skin: 1, g: 'm', w: 'staff' } };
   assert.equal(mergeCore(chosen, changed).core.look.w, 'staff');
 });
+
+test('milestones are combined, switching them off wins by time, and a seen tour stays seen', () => {
+  const feat = (ref, at) => ({ k: 'level', ref, d: '2026-11-30', at });
+  const phone = blank(1, { u: 10, feats: [feat('2', 5)], featsFrom: 1, featsAt: 0, showFeats: true, toured: 1 });
+  const laptop = blank(1, { u: 20, feats: [feat('3', 8)], featsFrom: 2, featsAt: 0, showFeats: true, toured: 0 });
+  const both = mergeCore(phone, laptop).core;
+  assert.deepEqual(both.feats.map((f) => f.ref), ['2', '3']);
+  assert.equal(both.toured, 1);
+  const off = mergeCore(blank(1, { u: 5, showFeats: false, featsFrom: 2, featsAt: 30 }), laptop).core;
+  assert.equal(off.showFeats, false);
+});
