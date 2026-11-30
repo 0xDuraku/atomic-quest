@@ -139,6 +139,8 @@ Friends never read saves. The app copies shared check-ins, reviews and milestone
 accepted friends can read. In the database a shared check-in is final (only "resisted" can become
 "slipped"); the owner can hide a habit from friends but cannot rewrite it.
 The ranking receives daily counts only, never habit names.
+Database triggers cap what one account can store (240 documents and 8 MB of saves, 200 shared check-ins a day,
+600 reviews, 1500 milestones) and keep at most 50 friend requests waiting. Real play stays far below these.
 The browser uses the *publishable key*, which is safe to be public.
 Never commit a secret or `service_role` key, and never put one in a `VITE_*` variable.
 
@@ -177,6 +179,7 @@ npm run test:db   # RLS, needs an empty local Postgres server
 4. **Supabase** > Authentication > Sign In / Providers > Google: paste the Client ID and Client Secret.
 5. **Supabase** > Authentication > URL Configuration: set Site URL and Redirect URL to the Vercel domain.
 6. Put your own contact details in the Contact section of `public/privacy.html`.
+7. Point the `og:` addresses in `index.html` to your domain, and replace `public/og.jpg` if you like.
 
 ## Add a language
 

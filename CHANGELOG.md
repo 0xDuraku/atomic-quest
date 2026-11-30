@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A preview image when the link is shared in chat apps and on social media
+- Per-account limits in the database against junk data and floods of friend requests
+
 ## 1.0.0-beta “Starter Camp” (30 November 2026)
 
 The first public release.
