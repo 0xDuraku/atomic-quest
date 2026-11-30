@@ -7,6 +7,7 @@ import { createSync } from './sync.js';
 import { supabaseStore } from './store.js';
 import { supabaseSocial } from './social.js';
 import { applyStatic, setLang } from './i18n.js';
+import { RELEASE_LABEL } from './version.js';
 
 const $ = (id) => document.getElementById(id);
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -89,6 +90,7 @@ document.addEventListener('click', (event) => {
   if (choice) setLang(choice.dataset.lang);
 });
 applyStatic();
+$('version').textContent = RELEASE_LABEL;
 
 boot().catch((e) => {
   console.error(e);

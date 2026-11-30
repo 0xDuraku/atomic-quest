@@ -1,0 +1,32 @@
+# Changelog
+
+## 1.0.0-beta “Starter Camp” (30 November 2026)
+
+The first public release.
+
+### Habits
+- Habit Scorecard: good habits become quests, bad habits become monsters, neutral ones are recorded
+- The four laws of behavior change on every quest and monster, and a mini version for hard days
+- Honest tracking: confirmed and final check-ins, and a daily list that is locked for the day
+- Help choosing a quest's difficulty and attribute
+- Weekly review, 12-week tracker and a habit contract
+
+### RPG
+- A 2.5D world with four places that change with the time of day
+- Male or female characters with a sword, a bow or a magic staff, and an unlockable cosmetic inventory
+- Five attributes with real effects: more HP, critical hits, weapon skills, a shield and bonus gold
+- Levels, trophies, a reward shop and 8-bit sound effects
+
+### Friends
+- Friends by mutual approval, per-habit sharing, a shared timeline with milestones and reactions
+- An opt-in leaderboard ranked by consistency over the last 30 days
+
+### Everything else
+- Step-by-step tutorial after the first sign-in
+- Google sign-in, sync across devices, backup, account deletion
+- English and Indonesian
+
+### Known limitations
+- Check-ins are self-reported, so the leaderboard is a friendly one
+- Not yet tried on a wide range of phones. Weak devices can use the Light graphics mode
+- Runs on free hosting plans

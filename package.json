@@ -1,6 +1,6 @@
 {
   "name": "atomic-quest",
-  "version": "1.0.0",
+  "version": "1.0.0-beta",
   "private": true,
   "description": "A 2.5D RPG habit tracker: level yourself up 1% a day",
   "type": "module",

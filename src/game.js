@@ -14,6 +14,7 @@ import { createPartner } from './partner.js';
 import { createTour } from './tour.js';
 import { addFeats } from './share.js';
 import { DIFF_QUESTIONS, LOOKBACK, observed, suggestAttr, suggestDiff } from './quest-help.js';
+import { RELEASE_LABEL } from './version.js';
 
 /* ===== DATA ===== */
 const ATTR={vit:{c:'#e2606a',i:'heart'},ilm:{c:'#69b7e8',i:'book'},fok:{c:'#e8b95a',i:'bolt'},jiw:{c:'#b99ae6',i:'leaf'},kar:{c:'#9fd68a',i:'sword'}};
@@ -499,7 +500,7 @@ hero(){
   <div class="card frame"><h3>${t('hero.settings')}</h3>${setting(t('lang.label'),langSwitch())}${setting(t('set.graphics'),`<div class="seg">${['full','light'].map(q=>btn('gfx',t('set.gfx.'+q),'sm',q,`aria-pressed="${World.lite()===(q==='light')}"`)).join('')}</div>`)}${setting(t('set.sound'),`<div class="seg">${btn('sound',t(c.sound?'set.on':'set.off'),'sm','',`aria-pressed="${c.sound}"`)}</div>`)}${setting(t('set.volume'),`<div class="seg">${volumes}</div>`)}
   <p class="sub">${t('sync.'+Cloud.status)}</p><div class="row">${btn('export',t('set.export'),'sm')}${btn('import',t('set.import'),'sm')}${btn('tour',t('set.guide'),'ghost sm')}${btn('reset',t('set.reset'),'ghost sm')}</div></div>
   <div class="card frame"><h3>${t('hero.account')}</h3><p style="overflow-wrap:anywhere">${esc(account.email)}</p><div class="row">${btn('logout',t('btn.logout'),'sm')}${btn('delAccount',t('hero.delAccount'),'ghost sm')}</div><p class="sub"><a href="/privacy.html" style="color:var(--xp)">${t('hero.privacy')}</a></p></div>
-  <div class="card frame"><h3>${t('credit.title')}</h3><p class="credit"><span>${t('credit.story')}</span> <a href="https://x.com/0xDuraku" target="_blank" rel="noopener noreferrer">${t('credit.follow')}</a></p><p class="sub">${t('login.credit')}</p></div>`;
+  <div class="card frame"><h3>${t('credit.title')}</h3><p class="credit"><span>${t('credit.story')}</span> <a href="https://x.com/0xDuraku" target="_blank" rel="noopener noreferrer">${t('credit.follow')}</a></p><p class="version">${RELEASE_LABEL}</p><p class="sub">${t('login.credit')}</p></div>`;
 },
 ach(){
   const got=ACH.filter(a=>a[2](R)>=a[3]||S.core.seen.includes(a[0])).length;

@@ -344,6 +344,7 @@ body:has(.tour) .toasts{display:none}
 .credit{font-size:15.5px;text-wrap:pretty}
 .login .credit{border-top:1px solid var(--line-soft);padding-top:12px;text-wrap:balance}
 .credit a{color:var(--gold-hi);font-weight:700;white-space:nowrap}
+.version{font:600 13.5px/1.4 var(--fb);letter-spacing:.06em;color:var(--gold)}
 @media(min-width:900px){
   .login{padding:0}
   .login .scene{position:fixed;inset:0;height:auto;border:0}
