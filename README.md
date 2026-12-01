@@ -1,7 +1,7 @@
 # Atomic Quest
 
 **v1.0.0-beta “Starter Camp”**: the first public release.
-[Play](https://atomic-quest.vercel.app) · [Changelog](CHANGELOG.md) · [Feedback](#feedback)
+[Play](https://atomicquest.vercel.app) · [Changelog](CHANGELOG.md) · [Feedback](#feedback)
 
 A 2.5D RPG habit tracker. Getting 1% better every day becomes grinding levels for your own main character.
 Inspired by the book *Atomic Habits* by James Clear. This project is not affiliated with the author or publisher.
@@ -12,7 +12,7 @@ Built by **Duraku** out of a personal struggle to become better. Follow [@0xDura
 
 ## Start playing
 
-1. Open https://atomic-quest.vercel.app on a phone or computer and sign in with Google. Use Chrome or Safari:
+1. Open https://atomicquest.vercel.app on a phone or computer and sign in with Google. Use Chrome or Safari:
    Google often blocks sign-in inside the browsers built into social apps.
 2. Create your character and follow the tutorial. The **Tutorial** button brings it back at any time.
 3. Fill in your scorecard: a **+** habit becomes a quest, a **−** habit becomes a monster.
