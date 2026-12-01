@@ -231,6 +231,7 @@ export function createEngine(canvas, host) {
   /* nothing is drawn while the scene is scrolled out of sight */
   let onScreen = true;
   new IntersectionObserver((entries) => { onScreen = entries.at(-1).isIntersecting; }).observe(canvas);
+  let lastHeroY = 0, landing = 0;
   let time = 0, last = 0, looked = 0, emberDue = 0, slowFrames = 0, frames = 0;
   function tick(now) {
     if (!onScreen) { last = 0; return; }
@@ -275,12 +276,22 @@ export function createEngine(canvas, host) {
     const beat = Math.floor(time * (tired ? 2.1 : 3.4)) % 4;
     actors.frameOf(hero, heroCanvas(info.look, pose.heroPose ? 0 : beat, pose.heroPose || (tired ? 'tired' : ''), !pose.heroPose && pose.heroBlink));
     hero.position.set(pose.heroX, pose.heroY, HOME.hero.z);
+    /* life between the four frames: breathing, a stretch on the way up and a squash on landing (anchored at the feet) */
+    if (host.reduced) hero.scale.set(1, 1, 1);
+    else {
+      if (lastHeroY > 0.04 && pose.heroY <= 0.04) landing = 0.2;
+      landing = Math.max(0, landing - dt);
+      const air = Math.min(1, pose.heroY / 0.5), sq = landing / 0.2;
+      const sy = 1 + Math.sin(time * 2.2) * 0.012 + air * 0.07 - sq * 0.08;
+      hero.scale.set(1 - (sy - 1) * 0.6, sy, 1);
+    }
+    lastHeroY = pose.heroY;
     heroShadow.position.x = pose.heroX;
     if (shownFoe) {
       actors.frameOf(foe, foeCanvas(shownFoe.type, shownFoe.color, Math.floor(time * 4.2) % 4));
       const floats = shownFoe.type % 4 !== 1;
       foe.position.set(pose.foeX, pose.foeY + (floats ? 0.22 + Math.sin(time * 1.9) * 0.13 : 0.02), HOME.foe.z);
-      foe.scale.setScalar(pose.foeScale);
+      foe.scale.setScalar(pose.foeScale * (host.reduced ? 1 : 1 + Math.sin(time * 3.1) * 0.025));
       foe.material.emissiveIntensity = 0.12 + 0.4 * mood.glow + pose.foeGlow;
       foeShadow.position.x = foeHalo.position.x = pose.foeX;
       foeHalo.material.opacity = 0.32 * mood.halo;

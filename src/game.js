@@ -194,7 +194,7 @@ function featText(f){
 
 /* ===== EFFECTS ===== */
 function floatText(text,color,where,cls=''){
-  const el=document.createElement('span');el.className=('float '+cls).trim();el.textContent=text;el.style.color=color;
+  const el=document.createElement('span');el.className=('float '+cls).trim();el.textContent=text;el.style.color=color;if(/XP$/.test(text))el.classList.add('xp');
   const at=World.spot(where==='foe'?'foe':'hero');el.style.left=at.x+'%';el.style.top=Math.max(14,at.y-$('#scene').querySelectorAll('.float').length%3*11)+'%';
   $('#scene').appendChild(el);setTimeout(()=>el.remove(),1500);
 }
@@ -206,6 +206,7 @@ function banner(text,cls,delay=0){
 function toast(msg){const box=$('#toasts');while(box.children.length>1)box.firstChild.remove();const el=document.createElement('div');el.className='toast';el.textContent=msg;$('#toasts').appendChild(el);setTimeout(()=>el.remove(),3600);}
 
 /* ===== ACTIONS ===== */
+let xpSeen={lv:null,pct:null};
 let R=null,tab='quest',dayOffset=0,timer=null,reviewDraft={};
 const viewDay=()=>addDays(key(),-dayOffset);
 /* cosmetics: what the player may wear, and what was earned since the save last listed it */
@@ -338,14 +339,19 @@ const soundToggle=()=>{const label=t(S.core.sound?'sound.mute':'sound.unmute');r
 function render(){
   R=compute();
   const c=S.core,hud=$('#hud');
+  const xpTo=R.inLv/R.need*100,xpFrom=xpSeen.lv===R.level&&xpSeen.pct!==null?xpSeen.pct:xpTo;
   configureAudio(c.sound,c.volume);
   $('#placeTag').textContent=t('place.'+placeOf(R.level));
   const foe=currentFoe();$('#foeTag').hidden=!foe;if(foe)$('#foeTag').innerHTML=`<b>${esc(foe.name)}</b><span class="pips" aria-hidden="true">${Array.from({length:foe.max},(_,i)=>`<i class="${i<foe.hp?'on':''}"></i>`).join('')}</span>`;
   const tools=$('#tools'),held=tools.contains(document.activeElement)?document.activeElement:null;
   hud.innerHTML=`<div class="who"><b>${esc(c.name||t('hud.noName'))}</b><span class="lv">LV ${R.level} ${t('title.'+R.title)}</span></div>
-  <div class="barrow"><span>XP</span><div class="bar"><i style="width:${R.inLv/R.need*100}%"></i></div><span>${R.inLv}/${R.need}</span></div>
+  <div class="barrow"><span>XP</span><div class="bar xp"><i style="width:${xpFrom}%"></i></div><span>${R.inLv}/${R.need}</span></div>
   <div class="barrow"><span>HP</span><div class="bar" style="--c:var(--bad)"><i style="width:${R.hp/R.perks.maxHp*100}%"></i></div><span>${R.hp}/${R.perks.maxHp}</span></div>
   <div class="chips">${R.tired?`<span class="tired">${t('hud.tired')}</span>`:''}${R.perks.shields?`<span class="guard">${t('hud.shield',{n:R.shields,max:R.perks.shields})}</span>`:''}<span class="streak">${t('hud.streak',{n:R.streak})}</span><span class="power">1% ${num(R.power)}×</span><span class="gold">${R.gold} gold</span></div>`;
+  if(xpFrom!==xpTo||xpSeen.lv!==R.level){const bar=hud.querySelector('.bar.xp'),fill=bar?.firstElementChild;
+    if(fill){const up=xpSeen.lv!==null&&(xpTo>xpFrom||xpSeen.lv!==R.level);const go=()=>{fill.style.width=xpTo+'%';if(up&&!matchMedia('(prefers-reduced-motion: reduce)').matches){bar.classList.remove('shine');void bar.offsetWidth;bar.classList.add('shine');}};
+      if(xpSeen.lv!==R.level&&xpSeen.pct!==null){fill.style.width='0%';}requestAnimationFrame(()=>requestAnimationFrame(go));}}
+  xpSeen={lv:R.level,pct:xpTo};
   tools.innerHTML=helpButton()+soundToggle()+langSwitch();paintIcons(tools);
   if(held)tools.querySelector(held.dataset.lang?`[data-lang="${held.dataset.lang}"]`:`[data-act="${held.dataset.act}"]`)?.focus({preventScroll:true});
   [...$('#nav').children].forEach(b=>{if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});

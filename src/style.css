@@ -75,7 +75,7 @@ a{color:var(--xp)}
 .who b{font:700 18px/1.25 var(--fb);letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .lv{font:700 15px var(--fb);color:var(--gold-hi);letter-spacing:.06em;white-space:nowrap}
 .bar{height:9px;background:var(--well);border:1px solid var(--line-soft);position:relative;overflow:hidden}
-.bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 45%,rgba(0,0,0,.25)),var(--c,var(--xp));transition:width .6s ease-out}
+.bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 45%,rgba(0,0,0,.25)),var(--c,var(--xp));transition:width .9s cubic-bezier(.22,1,.36,1)}
 .barrow{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:9px;align-items:center;font:700 13px/1.2 var(--fb);color:var(--mute);letter-spacing:.04em}
 .barrow span:last-child{font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
 .chips{display:flex;gap:4px 16px;font:700 14px var(--fb);flex-wrap:wrap}
@@ -384,3 +384,12 @@ body:has(.tour) .toasts{display:none}
 @media(max-width:379px){.invtabs button{font-size:12px;padding-inline:1px}}
 .sw.natural{background:linear-gradient(135deg,#5fae44 0 34%,#8d6a45 34% 66%,#4f8ff7 66%)}
 .loot{grid-template-columns:repeat(auto-fit,minmax(88px,110px));justify-content:center;width:100%}
+
+/* check-in juice: the XP bar sweeps a light across when it fills, and +XP pops in */
+.bar.xp.shine{animation:xpglow .9s ease-out}
+.bar.xp.shine::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.85) 50%,transparent 70%);transform:translateX(-120%);animation:xpsweep .8s .1s ease-out forwards}
+@keyframes xpsweep{to{transform:translateX(120%)}}
+@keyframes xpglow{0%{box-shadow:0 0 0 0 rgba(105,183,232,0)}35%{box-shadow:0 0 14px 3px rgba(105,183,232,.75)}100%{box-shadow:0 0 0 0 rgba(105,183,232,0)}}
+.float.xp{font-size:28px;animation-name:risepop}
+@keyframes risepop{0%{opacity:0;margin-top:10px;scale:.5}12%{opacity:1;scale:1.25}25%{scale:1}70%{opacity:1}to{opacity:0;margin-top:-52px}}
+@media (prefers-reduced-motion:reduce){.bar.xp.shine,.bar.xp.shine::after{animation:none}.float.xp{animation-name:rise}}

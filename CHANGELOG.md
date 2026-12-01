@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Check-ins feel better: the XP bar fills smoothly with a sweep of light, +XP pops, and the hero and monsters breathe, stretch and squash
 - The weekly review form now says that friends you add later can read the review too
 - The game moved to a new address: https://atomicquest.vercel.app
 - A preview image when the link is shared in chat apps and on social media
