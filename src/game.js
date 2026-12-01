@@ -70,7 +70,7 @@ function onCloudStatus(st){
   const hasCache=S.core.onboarded;
   if(st==='cloud')partner?.refresh();
   if(!booted){
-    if(st==='cloud'||hasCache){booted=true;render();maybeOnboard();maybeTour();if(st==='error')toast(t('toast.offline'));}
+    if(st==='cloud'||hasCache){booted=true;render();maybeOnboard();maybeTour();previewFx();if(st==='error')toast(t('toast.offline'));}
     else renderView();
   }else if(tab==='hero')renderView();
 }
@@ -193,6 +193,12 @@ function featText(f){
 }
 
 /* ===== EFFECTS ===== */
+/* open the game with ?fx=level (or train, hurt, guard) to watch a scene effect: it changes no data */
+function previewFx(){
+  let fx='';try{fx=new URLSearchParams(location.search).get('fx')||'';}catch(e){}
+  if(!['level','train','hurt','guard'].includes(fx))return;
+  setTimeout(()=>World.play(fx),1500);
+}
 function floatText(text,color,where,cls=''){
   const el=document.createElement('span');el.className=('float '+cls).trim();el.textContent=text;el.style.color=color;if(/XP$/.test(text))el.classList.add('xp');
   const at=World.spot(where==='foe'?'foe':'hero');el.style.left=at.x+'%';el.style.top=Math.max(14,at.y-$('#scene').querySelectorAll('.float').length%3*11)+'%';

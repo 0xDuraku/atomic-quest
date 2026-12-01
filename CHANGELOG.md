@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Open the game with ?fx=level (or train, hurt, guard) to preview a scene effect without changing any data
 - Tabs slide in softly, and a level up now has a pillar of light, a second ring, a screen flash and a shimmering title
 - Check-ins feel better: the XP bar fills smoothly with a sweep of light, +XP pops, and the hero and monsters breathe, stretch and squash
 - The weekly review form now says that friends you add later can read the review too
