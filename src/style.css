@@ -393,3 +393,11 @@ body:has(.tour) .toasts{display:none}
 .float.xp{font-size:28px;animation-name:risepop}
 @keyframes risepop{0%{opacity:0;margin-top:10px;scale:.5}12%{opacity:1;scale:1.25}25%{scale:1}70%{opacity:1}to{opacity:0;margin-top:-52px}}
 @media (prefers-reduced-motion:reduce){.bar.xp.shine,.bar.xp.shine::after{animation:none}.float.xp{animation-name:rise}}
+
+/* tab changes slide in softly; the level-up title shimmers */
+#view.enter>*{animation:tabin .28s ease-out both}
+#view.enter>*:nth-child(2){animation-delay:.04s}#view.enter>*:nth-child(3){animation-delay:.08s}#view.enter>*:nth-child(n+4){animation-delay:.12s}
+@keyframes tabin{from{opacity:0;transform:translateY(10px)}}
+.levelup h2{text-shadow:none;filter:drop-shadow(0 3px 0 rgba(0,0,0,.6)) drop-shadow(0 0 14px rgba(255,210,120,.6));background:linear-gradient(100deg,var(--gold-hi) 35%,#fff 50%,var(--gold-hi) 65%) 200% 0/250% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:pop .8s cubic-bezier(.2,1.5,.4,1),shimmer 1.6s .5s ease-out forwards}
+@keyframes shimmer{to{background-position:-50% 0}}
+@media (prefers-reduced-motion:reduce){#view.enter>*{animation:none}.levelup h2{animation:none;-webkit-text-fill-color:var(--gold-hi);background:none}}

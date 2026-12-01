@@ -149,12 +149,19 @@ export function createEngine(canvas, host) {
     const ring = effect(new THREE.RingGeometry(0.85, 1, 48), additive({ color: new THREE.Color(3, 2.1, 0.8) }), HOME.hero.x, 0.08, HOME.hero.z);
     ring.rotation.x = -Math.PI / 2;
     burst(HOME.hero.x, 1.4, HOME.hero.z, [3, 2.2, 0.8], 90, 4);
+    /* a pillar of light, a second ring that follows the first, and a kick of the screen */
+    const pillar = effect(new THREE.CylinderGeometry(0.7, 0.7, 7, 24, 1, true), additive({ map: actors.tex(actors.beam()), color: new THREE.Color(2.2, 1.6, 0.6) }), HOME.hero.x, 3.5, HOME.hero.z);
+    const ring2 = effect(new THREE.RingGeometry(0.85, 1, 48), additive({ color: new THREE.Color(1.6, 2.2, 3) }), HOME.hero.x, 0.1, HOME.hero.z);
+    ring2.rotation.x = -Math.PI / 2; ring2.material.opacity = 0;
+    if (!host.reduced) { host.flash(); shake = Math.max(shake, 0.3); }
     let wave = 0;
     timed(1.8, (k, p) => {
       p.heroY += Math.abs(Math.sin(k * Math.PI * 3)) * 0.4 * (1 - k);
       ring.scale.setScalar(0.3 + ease(k) * 4); ring.material.opacity = 1 - k;
+      pillar.material.opacity = Math.sin(Math.min(1, k * 1.6) * Math.PI) * (light ? 0.5 : 0.75); pillar.scale.set(1 + k * 0.6, 1, 1 + k * 0.6);
+      const k2 = Math.max(0, (k - 0.25) / 0.75); ring2.scale.setScalar(0.3 + ease(k2) * 5.5); ring2.material.opacity = k2 > 0 ? 1 - k2 : 0;
       if (k * 5 > wave + 1) { wave += 1; burst(-6 + R() * 12, 2.5 + R() * 2, -2 + R() * 2, [[3, 2.2, 0.8], [1.2, 2.4, 3], [3, 0.9, 1.2], [1.2, 2.8, 1.2]][wave % 4], 36, 3.5); }
-    }, { done: () => discard(ring) });
+    }, { done: () => { discard(ring); discard(ring2); discard(pillar); } });
   }
   /* the Spirit shield: the monster lunges, hits a wall of light and is thrown back */
   function guard() {

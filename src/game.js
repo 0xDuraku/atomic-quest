@@ -712,7 +712,8 @@ function applyBackup(text){
   }catch(e){play('error');toast(t('import.bad'));}
 }
 /* ===== EVENTS ===== */
-function openTab(id){tab=id;play('cursor');if(tab==='partner')partner.refresh();render();scrollTo(0,0);}
+function openTab(id){const changed=id!==tab;tab=id;play('cursor');if(tab==='partner')partner.refresh();render();scrollTo(0,0);
+  if(changed&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const v=$('#view');v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter');}}
 const hasHistory=id=>Object.keys(allDays()).some(d=>entry(d,id));
 const changeContext=id=>({id:uid(),today:key(),start:startDay(),hasHistory:!!id&&hasHistory(id)});
 /* once partners are on, the hero name is the unique player name and the server decides whether it is free */
