@@ -48,6 +48,7 @@ const blankCore=()=>({u:0,born:Date.now(),resetAt:0,onboarded:false,start:'',nam
 /* S.core = profile and habits; S.months['2026-11'] = {u, days:{date:{habitId:{s,xp,v}}}} */
 let S={core:blankCore(),months:{}};
 let LS='atomic-quest-v1';
+let previewName='';
 let account=null,partner=null,tour=null; /* set by startGame */
 function normalize(raw){
   const c=Object.assign(blankCore(),raw&&raw.core);
@@ -195,7 +196,7 @@ function featText(f){
 /* ===== EFFECTS ===== */
 /* open the game with ?fx=level (or train, hurt, guard) to watch a scene effect: it changes no data */
 function previewFx(){
-  let fx='';try{fx=new URLSearchParams(location.search).get('fx')||'';}catch(e){}
+  const fx=previewName;
   if(!['level','train','hurt','guard'].includes(fx))return;
   setTimeout(()=>World.play(fx),1500);
 }
@@ -833,7 +834,7 @@ function changeLanguage(){
   tour.refresh();
 }
 export function startGame(opts){
-  account=opts.account;LS='atomic-quest-v1:'+account.id;
+  account=opts.account;previewName=opts.fx||'';LS='atomic-quest-v1:'+account.id;
   $('#game').hidden=false;
   partner=createPartner({social:opts.social,ui:{esc,btn,fmtDate,toast,ask},game:{
     core:()=>S.core,months:()=>S.months,today:()=>key(),level:()=>R?R.level:1,

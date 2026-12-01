@@ -64,9 +64,11 @@ async function boot() {
     return;
   }
 
+  const fx = new URLSearchParams(location.search).get('fx') || ''; /* read before the address is cleaned */
   if (location.search || location.hash) history.replaceState(null, '', location.pathname);
   const meta = user.user_metadata || {};
   startGame({
+    fx,
     account: {
       id: user.id,
       email: user.email || '',
