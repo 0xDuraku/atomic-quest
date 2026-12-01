@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The weekly review form now says that friends you add later can read the review too
 - The game moved to a new address: https://atomicquest.vercel.app
 - A preview image when the link is shared in chat apps and on social media
 - Per-account limits in the database against junk data and floods of friend requests

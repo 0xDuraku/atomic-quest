@@ -336,7 +336,7 @@ export default {
   'habit.shareOff': 'Takes effect once you turn Social on in the Social tab. Unticked = private.',
   'card.shared': 'Shared with friends',
   'ask.shared': 'Your friends will see this.',
-  'log.reviewShared': 'Your friends can read this review.',
+  'log.reviewShared': 'Your friends can read this review, including ones you add later.',
   'log.shared': 'Visible to friends',
   'hero.playerId': 'Player ID: {id}',
   'hero.noId': 'Turn Social on in the Social tab to get a player ID.',

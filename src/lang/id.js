@@ -334,7 +334,7 @@ export default {
   'habit.shareOff': 'Berlaku setelah Sosial diaktifkan di tab Sosial. Tidak dicentang = privat.',
   'card.shared': 'Dibagikan ke teman',
   'ask.shared': 'Temanmu akan melihat ini.',
-  'log.reviewShared': 'Temanmu bisa membaca review ini.',
+  'log.reviewShared': 'Temanmu bisa membaca review ini, termasuk yang kamu tambah belakangan.',
   'log.shared': 'Terlihat oleh teman',
   'hero.playerId': 'ID Pemain: {id}',
   'hero.noId': 'Aktifkan Sosial di tab Sosial untuk dapat ID Pemain.',
