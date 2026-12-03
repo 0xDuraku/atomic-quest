@@ -372,7 +372,7 @@ function currentFoe(){
   return{id:h.id,name:h.name,type,color,hp:f.hp,max:FOE_MAX};
 }
 /* every defeat brings a different monster: body and colour step through their own lists */
-const foeArt=n=>[n%FOE_TYPES,n%FOE_COLORS.length];
+const foeArt=n=>[n%FOE_TYPES,(n+Math.floor(n/FOE_COLORS.length))%FOE_COLORS.length]; /* the first five monsters keep their colours */
 function renderView(){
   const v=$('#view');
   if(!booted){v.innerHTML=Cloud.status==='error'?`<div class="empty frame"><p>${t('load.failed')}</p>${btn('retry',t('btn.retry'),'gold')}${btn('logout',t('btn.logout'),'ghost')}</div>`:`<div class="empty frame">${t('load.busy')}</div>`;return;}

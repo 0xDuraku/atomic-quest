@@ -2,10 +2,11 @@
 import { Pix, ramp, mix, reseed, between, pick } from './pix.js';
 import { SKINS, INK, LEATHER, STEEL, drawHero } from './hero.js';
 import { normalizeLook } from '../items.js';
+import { REBAHAN_PALETTE, REBAHAN_FRAMES } from './rebahan.js';
 
 export { SKINS, HAIRS, SHIRTS, HERO_SIZE } from './hero.js';
 export const FOE_COLORS = ['#8a45c8', '#d0506e', '#2f9f7a', '#d68a2c', '#3a8fd0'];
-export const FOE_TYPES = 4;
+export const FOE_TYPES = 5;
 export const FOE_SIZE = [72, 72];
 
 const cache = new Map();
@@ -112,14 +113,21 @@ function bat(p, body, frame) {
   for (let i = 0; i < 40; i++) { const x = between(22, 50), y = between(22, 52) + bob; if (p.get(x, y) === body[2]) p.set(x, y, body[3]); }
 }
 
-const MONSTERS = [shade, ooze, wraith, bat];
+/* Si Rebahan keeps its own colours and outline: its sprite is drawn doubled, standing on the bottom edge */
+function rebahan(p, body, frame) {
+  const rows = REBAHAN_FRAMES[frame % REBAHAN_FRAMES.length], w = rows[0].length, x0 = Math.floor((FOE_SIZE[0] - w * 2) / 2), y0 = FOE_SIZE[1] - 3 - rows.length * 2;
+  rows.forEach((row, y) => [...row].forEach((k, x) => { if (k !== '.') p.rect(x0 + x * 2, y0 + y * 2, 2, 2, REBAHAN_PALETTE[k]); }));
+}
+const REBAHAN = 4;
+
+const MONSTERS = [shade, ooze, wraith, bat, rebahan];
 
 export function foeCanvas(type, color, frame = 0) {
   return cached(['f', type, color, frame].join('.'), () => {
     reseed(91);
     const p = new Pix(...FOE_SIZE);
     MONSTERS[type % FOE_TYPES](p, ramp(FOE_COLORS[color % FOE_COLORS.length]), frame, color);
-    return p.outline('#07030f').canvas();
+    return (type % FOE_TYPES === REBAHAN ? p : p.outline('#07030f')).canvas();
   });
 }
 

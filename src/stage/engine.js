@@ -296,7 +296,7 @@ export function createEngine(canvas, host) {
     heroShadow.position.x = pose.heroX;
     if (shownFoe) {
       actors.frameOf(foe, foeCanvas(shownFoe.type, shownFoe.color, Math.floor(time * 4.2) % 4));
-      const floats = shownFoe.type % 4 !== 1;
+      const floats = shownFoe.type !== 1 && shownFoe.type !== 4; /* the ooze and the sleepy slime stay on the ground */
       foe.position.set(pose.foeX, pose.foeY + (floats ? 0.22 + Math.sin(time * 1.9) * 0.13 : 0.02), HOME.foe.z);
       foe.scale.setScalar(pose.foeScale * (host.reduced ? 1 : 1 + Math.sin(time * 3.1) * 0.025));
       foe.material.emissiveIntensity = 0.12 + 0.4 * mood.glow + pose.foeGlow;
